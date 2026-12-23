@@ -158,6 +158,9 @@ body.host #verTag{display:block}
 
 
 /* ===== 歌唱画面: カラオケ機器風 ===== */
+body.watch #hTech,body.watch #hMeter{display:none}
+body.watch #hPitch{display:none}
+body.watch #hLyr{top:60vh}
 .ly,#hTitle,#hNo{font-family:"HGP明朝E","Noto Serif JP","Source Han Serif JP","源ノ明朝","Hiragino Mincho ProN","Yu Mincho",serif}
 #mvWrap{opacity:.95}
 #hHdr{height:6vh;padding:0 2.5vw;gap:1.6vw;background:linear-gradient(rgba(25,25,25,.85),rgba(20,20,20,.6));border-bottom:.3vh solid #d3202a;box-shadow:none}
@@ -324,7 +327,7 @@ function toggleFS(){const d=document,e=d.documentElement,on=d.fullscreenElement|
     else{const f=e.requestFullscreen||e.webkitRequestFullscreen;if(!f)throw 0;const r=f.call(e);r&&r.catch&&r.catch(()=>alert(msg))}}
   catch(x){alert(msg)}}
 ['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,()=>document.body.classList.toggle('isfs',!!(document.fullscreenElement||document.webkitFullscreenElement))));
-const VERSION='1.7.0',VERSION_DATE='2026-12-23';
+const VERSION='1.8.0',VERSION_DATE='2026-12-23';
 document.addEventListener('DOMContentLoaded',()=>{const v=document.getElementById('verTag');if(v)v.textContent='Karaoke v'+VERSION});
 const DEFAULT_SETTINGS={musicVol:100,micVol:100,echoVol:100,sfxVol:100,mv:true,scoring:true,latency:150,micSource:'auto',monitorHostMic:false,hostAEC:false};
 
@@ -972,9 +975,12 @@ const Host={
   },
   toast(t){const el=$('#idleQ');el.textContent=t;el.style.color='#ff9db6'},
   async begin(e){
-    const song=SONGS[e.no];if(!song)throw new Error('曲 '+e.no+' が見つかりません');
-    const st=this.settings;
-    this.S={song,entry:e,lines:parseLrc(song.lrc),notes:(song.pitch||[]).map(n=>({...n,hits:[]})),paused:false,trail:[],live:0,loading:true};
+    let song=SONGS[e.no];if(!song)throw new Error('曲 '+e.no+' が見つかりません');
+    const watch=!!e.watch;   // 見るだけ: MVがあれば強制でMVの音声、採点なし
+    if(watch&&(song.mvUrl||song.mvId))song={...song,mvAudio:'mv'};
+    const st=watch?{...this.settings,mv:true}:this.settings;
+    document.body.classList.toggle('watch',watch);
+    this.S={song,entry:e,watch,lines:parseLrc(song.lrc),notes:watch?[]:(song.pitch||[]).map(n=>({...n,hits:[]})),paused:false,trail:[],live:0,loading:true};
     $('#loadTitle').textContent=song.title;$('#loadMsg').textContent='読み込み中…';$('#hLoad').classList.remove('hidden');this.publish({status:'loading'});
     this.player.onstatus=m=>{$('#loadMsg').textContent=m};
     this.frames=[];
@@ -1003,14 +1009,14 @@ const Host={
     this.room.patch({now:{status:extra&&extra.status||(S?(S.paused?'paused':'playing'):'idle'),no:S?S.song.no:'',title:S?S.song.title:'',artist:S?S.song.artist||'':'',
       pos:S?+this.player.time().toFixed(1):0,dur:S?+(this.player.dur()||0).toFixed(1):0,score:extra&&extra.score||null,t:Date.now()}});
   },
-  showIdle(){$('#hIdle').classList.remove('hidden');$('#hLoad').classList.add('hidden');$('#hRes').classList.add('hidden');$('#mvWrap').className='off';
+  showIdle(){document.body.classList.remove('watch');$('#hIdle').classList.remove('hidden');$('#hLoad').classList.add('hidden');$('#hRes').classList.add('hidden');$('#mvWrap').className='off';
     $('#hNo').textContent='No.------';$('#hTitle').textContent='---';$('#hArtist').textContent='';
     $('#ly0').innerHTML=$('#ly1').innerHTML='';$('#dots').classList.add('hidden');
     $('#idleQ').style.color='';$('#hMeter i').style.width='0';this.publish({status:'idle'})},
   async finish(natural){
     const S=this.S;if(!S)return;this.S=null;clearInterval(this.pubT);
     this.player.onended=null;const frames=this.frames;this.player.stop();
-    const sc=this.settings.scoring&&natural&&frames.filter(f=>f.m!=null).length>40;
+    const sc=!S.watch&&this.settings.scoring&&natural&&frames.filter(f=>f.m!=null).length>40;
     if(!sc){this.showIdle();this.maybeStartNext();return}
     const off=this.curOff(S),r=scoreSong(S.notes,frames,S.lines.map(l=>({...l,t:l.t+off,end:l.end+off})));
     this.showResult(S,r);
@@ -1052,7 +1058,7 @@ const Host={
   },
   /* ---- 25msごとのマイク解析 ---- */
   tick(){
-    const S=this.S;if(!S||S.loading||S.paused||!this.engine.micNodes.length)return;
+    const S=this.S;if(!S||S.watch||S.loading||S.paused||!this.engine.micNodes.length)return;
     const e=this.engine;e.analyser.getFloatTimeDomainData(e.buf);
     const p=detectPitch(e.buf,e.ctx.sampleRate);
     const t=this.player.time()-this.settings.latency/1000;
@@ -1259,8 +1265,8 @@ const Remote={tab:'home',smode:'title',fa:null,num:'',R:{},q:'',reg:null,
   cmd(type,val){this.room.patch({cmd:{id:uid(),type,val:val==null?null:val,t:Date.now()}})},
   set(k,v){this.room.patch({settings:{[k]:v}})},
   st(){return dm({...DEFAULT_SETTINGS},this.R.settings||{})},
-  reserve(no){const s=SONGS[no];if(!s){alert('その番号の曲はありません');return}
-    this.room.tx(d=>({queue:[...nq(d.queue),{id:uid(),no:s.no,title:s.title,artist:s.artist||'',t:Date.now()}]}));this.num='';store.set('hist',[no,...store.get('hist',[]).filter(x=>x!==no)].slice(0,30));this.flash('予約しました: '+s.title)},
+  reserve(no,watch){const s=SONGS[no];if(!s){alert('その番号の曲はありません');return}
+    this.room.tx(d=>({queue:[...nq(d.queue),{id:uid(),no:s.no,title:s.title,artist:s.artist||'',t:Date.now(),...(watch?{watch:true}:{})}]}));this.num='';store.set('hist',[no,...store.get('hist',[]).filter(x=>x!==no)].slice(0,30));this.flash((watch?'見るだけ予約しました: ':'予約しました: ')+s.title)},
   flash(t){const e=document.createElement('div');e.textContent=t;e.style.cssText='position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#1fbf7a;color:#022;padding:10px 18px;border-radius:20px;z-index:99;font-weight:700';
     document.body.appendChild(e);setTimeout(()=>e.remove(),1600);this.render()},
   render(){
@@ -1279,7 +1285,7 @@ const Remote={tab:'home',smode:'title',fa:null,num:'',R:{},q:'',reg:null,
       <div class="mini">音程・リズム・安定性・表現力で採点します。</div></div>`},
   t_queue(){return this.nowCard()+this.queueCard()},
   t_hist(){const h=store.get('hist',[]).map(n=>SONGS[n]).filter(Boolean);
-    return `<div class="card"><h3>りれき</h3>${h.map(s=>`<div class="item"><div class="m"><b>${esc(s.title)}</b><small>${esc(s.artist||'')}　No.${esc(s.no)}</small></div><button class="btn sm pink" data-act="res" data-no="${s.no}">予約</button></div>`).join('')||'<div class="mini">まだありません</div>'}</div>`},
+    return `<div class="card"><h3>りれき</h3>${h.map(s=>`<div class="item"><div class="m"><b>${esc(s.title)}</b><small>${esc(s.artist||'')}　No.${esc(s.no)}</small></div><button class="btn sm gray" data-act="resw" data-no="${s.no}">見るだけ</button><button class="btn sm pink" data-act="res" data-no="${s.no}">予約</button></div>`).join('')||'<div class="mini">まだありません</div>'}</div>`},
   t_data(){return `<div class="card"><h3>バージョン</h3><b>Karaoke v${VERSION}</b><div class="mini">${VERSION_DATE}　／　${this.backend.kind==='firebase'?'Firebase(Firestore)':'ローカルモード'}</div></div>
     <div class="card"><h3>バックアップ</h3><div class="row" style="flex-wrap:wrap"><button class="btn" data-act="bk0">曲データを書き出す</button><button class="btn" data-act="bk1">音源・MVファイルも含めて書き出す</button></div>
       <button class="btn gray" data-act="bkr" style="margin-top:8px">バックアップから復元</button><input type="file" id="bkf" accept=".json,application/json" class="hidden">
@@ -1310,12 +1316,12 @@ const Remote={tab:'home',smode:'title',fa:null,num:'',R:{},q:'',reg:null,
       ${n.status==='result'&&n.score?`<div style="font-size:30px;font-weight:900;color:#ffd23f;margin-top:6px">${n.score.total.toFixed(2)}点 <small style="font-size:16px">RANK ${n.score.rank}</small></div>
       <div class="mini">音程${n.score.pitch} / リズム${n.score.rhythm} / 安定性${n.score.stability} / 表現力${n.score.expr}</div>`:''}</div>`},
   queueCard(){const q=this.R.queue||[];
-    return `<div class="card"><h3 style="display:flex;align-items:center;justify-content:space-between">予約リスト（${q.length}曲）<button class="btn sm pink" data-act="qclr">全て消す（リセット）</button></h3>${q.length?q.map((x,i)=>`<div class="item"><span>${i+1}</span><div class="m"><b>${esc(x.title)}</b><small>${esc(x.artist)}　No.${esc(x.no)}</small></div>
+    return `<div class="card"><h3 style="display:flex;align-items:center;justify-content:space-between">予約リスト（${q.length}曲）<button class="btn sm pink" data-act="qclr">全て消す（リセット）</button></h3>${q.length?q.map((x,i)=>`<div class="item"><span>${i+1}</span><div class="m"><b>${esc(x.title)}</b><small>${esc(x.artist)}　No.${esc(x.no)}${x.watch?'　【見るだけ】':''}</small></div>
       ${i>0?`<button class="btn sm gray" data-act="top" data-id="${x.id}">先頭へ</button>`:''}<button class="btn sm pink" data-act="del" data-id="${x.id}">取消</button></div>`).join(''):'<div class="mini">なし</div>'}</div>`},
   t_num(){const s=SONGS[this.num];
     return `<div class="card"><div class="disp">${esc(this.num)||'------'}</div><div class="dsub">${this.num?(s?esc(s.title)+' / '+esc(s.artist||''):'該当なし'):'曲番号を入力'}</div>
       <div class="npad">${[1,2,3,4,5,6,7,8,9].map(n=>`<button data-act="d" data-v="${n}">${n}</button>`).join('')}
-      <button data-act="c">C</button><button data-act="d" data-v="0">0</button><button class="pri" data-act="go">予約</button></div></div>`},
+      <button data-act="c">C</button><button data-act="d" data-v="0">0</button><button class="pri" data-act="go">予約</button></div><button class="btn big gray" data-act="gow" style="margin-top:8px">見るだけ予約（歌詞・MV・音源のみ／採点なし）</button></div>`},
   t_search(){const q=this.q.toLowerCase(),m=this.smode,all=songArr();
     const plain=l=>strip((l||'').replace(/\[[^\]]*\]|<[^>]*>/g,'')).toLowerCase();
     const ph={title:'曲名で検索',artist:'歌手名で検索',kw:'曲名・歌手・番号で検索',lyr:'歌詞の一部を入力',all:'絞り込み'}[m]||'検索';
@@ -1329,7 +1335,7 @@ const Remote={tab:'home',smode:'title',fa:null,num:'',R:{},q:'',reg:null,
     else f=all.filter(s=>!q||(s.title+' '+(s.artist||'')+' '+s.no).toLowerCase().includes(q));
     f=f.slice(0,80);
     return (m==='artist'?`<div class="mini" style="margin-bottom:6px">歌手: <b>${esc(this.fa)}</b>　<a href="#" data-act="artback">一覧に戻る</a></div>`:inp)+`<div class="card" style="margin-top:12px">${f.map(s=>`<div class="item"><div class="m"><b>${esc(s.title)}</b><small>${esc(s.artist||'')}　No.${esc(s.no)}${s.pitch&&s.pitch.length?'':'　(音程なし)'}</small></div>
-      <button class="btn sm pink" data-act="res" data-no="${s.no}">予約</button></div>`).join('')||`<div class="mini">${m==='lyr'&&!q?'歌詞の一部を入力してください':'該当なし'}</div>`}</div>`},
+      <button class="btn sm gray" data-act="resw" data-no="${s.no}">見るだけ</button><button class="btn sm pink" data-act="res" data-no="${s.no}">予約</button></div>`).join('')||`<div class="mini">${m==='lyr'&&!q?'歌詞の一部を入力してください':'該当なし'}</div>`}</div>`},
   t_ctrl(){const n=this.R.now||{},st=this.st();
     const no=n.no,off=no&&SONGS[no]?(SONGS[no].lrcOffset||0):0;
     return `<div class="card"><h3>歌詞のタイミング調整（演奏中の曲）</h3><div style="text-align:center;font-size:26px;font-weight:900;color:#d3202a" id="offV">${off>0?'+':''}${off.toFixed(1)}秒</div>
@@ -1393,6 +1399,8 @@ const Remote={tab:'home',smode:'title',fa:null,num:'',R:{},q:'',reg:null,
       else if(a==='c'){this.num='';this.render()}
       else if(a==='go'){this.reserve(this.num)}
       else if(a==='res'){this.reserve(t.dataset.no)}
+      else if(a==='resw'){this.reserve(t.dataset.no,true)}
+      else if(a==='gow'){this.reserve(this.num,true)}
       else if(a==='del'){this.room.tx(d=>({queue:nq(d.queue).filter(x=>x.id!==t.dataset.id)}))}
       else if(a==='qclr'){if(confirm('予約を全て消しますか？（演奏中の曲は止まりません）'))this.room.patch({queue:[]})}
       else if(a==='top'){this.room.tx(d=>{const q=nq(d.queue),x=q.find(y=>y.id===t.dataset.id);if(!x)return null;return{queue:[x,...q.filter(y=>y!==x)]}})}
