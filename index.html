@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#061033">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@700;900&display=swap">
 <title>カラオケ</title>
 <style>
 :root{--navy:#061033;--blue:#1c4fd8;--cyan:#38d7ff;--pink:#ff3d7f;--gold:#ffd23f}
@@ -84,7 +85,7 @@ textarea{min-height:110px;font-size:13px}
 
 
 /* ===== リモコン: JOYSOUND風 ===== */
-#fsHost{display:none;position:fixed;right:1vh;bottom:1vh;z-index:60;border:0;border-radius:1vh;padding:.8vh 1.6vh;font-size:2vh;background:rgba(0,0,0,.45);color:#fff;opacity:.55}
+#fsHost{display:none;position:fixed;right:1vh;bottom:6.5vh;z-index:60;border:0;border-radius:1vh;padding:.8vh 1.6vh;font-size:2vh;background:rgba(0,0,0,.45);color:#fff;opacity:.55}
 body.host #fsHost{display:block}
 body.isfs #fsHost{display:none}
 #verTag{position:fixed;left:8px;bottom:5px;font-size:11px;color:rgba(255,255,255,.5);z-index:3;display:none;pointer-events:none}
@@ -155,6 +156,33 @@ body.host #verTag{display:block}
 #hIdle .codebox b{color:#ffd23f}
 #hRes{background:radial-gradient(ellipse at 50% 40%,#1d6fb8 0%,#0b2f63 60%,#040d1c 100%)}
 
+
+/* ===== 歌唱画面: カラオケ機器風 ===== */
+.ly,#hTitle,#hNo{font-family:"HGP明朝E","Noto Serif JP","Source Han Serif JP","源ノ明朝","Hiragino Mincho ProN","Yu Mincho",serif}
+#mvWrap{opacity:.95}
+#hHdr{height:6vh;padding:0 2.5vw;gap:1.6vw;background:linear-gradient(rgba(25,25,25,.85),rgba(20,20,20,.6));border-bottom:.3vh solid #d3202a;box-shadow:none}
+#hHdr::after{display:none}
+#hNo{font-size:2.4vh;padding:.3vh 1vh;border-radius:.6vh}
+#hTitle{font-size:3.4vh;font-weight:900}
+#hArtist{font-size:2.2vh}
+#hRight{font-size:1.8vh;line-height:1.2}#hRight b{font-size:2.2vh}
+#hProg{top:6vh;height:.5vh}
+#hPitch{top:7.5vh;height:32vh;background:rgba(255,255,255,.16);border-top:.2vh solid rgba(255,255,255,.55);border-bottom:.2vh solid rgba(255,255,255,.55)}
+#hTech{position:absolute;left:2.5vw;top:40.4vh;z-index:3;display:flex;gap:1vw;font-size:1.9vh}
+#hTech span{background:rgba(0,0,0,.5);border:.2vh solid rgba(255,255,255,.55);border-radius:.8vh;padding:.3vh 1.2vh;color:#fff}
+#hTech b{margin-left:.6vw;color:#ffd23f}
+#hLyr{top:55vh;height:38vh;background:none}
+#ly0{left:6vw;top:4vh}#ly1{left:14vw;top:19vh}
+.ly{font-size:7.4vh;font-weight:900;letter-spacing:.04em}
+.ly .b{color:#fff;text-shadow:-.35vh -.35vh 0 #000,.35vh -.35vh 0 #000,-.35vh .35vh 0 #000,.35vh .35vh 0 #000,0 .5vh 0 #000,0 -.5vh 0 #000,.5vh 0 0 #000,-.5vh 0 0 #000}
+.ly .f{color:#e8142c;text-shadow:-.35vh -.35vh 0 #fff,.35vh -.35vh 0 #fff,-.35vh .35vh 0 #fff,.35vh .35vh 0 #fff,0 .5vh 0 #fff,0 -.5vh 0 #fff,.5vh 0 0 #fff,-.5vh 0 0 #fff}
+.ly rt{font-size:.33em;font-weight:900;letter-spacing:.06em}
+.ly .b rt{text-shadow:-.2vh -.2vh 0 #000,.2vh -.2vh 0 #000,-.2vh .2vh 0 #000,.2vh .2vh 0 #000}
+.ly .f rt{text-shadow:-.2vh -.2vh 0 #fff,.2vh -.2vh 0 #fff,-.2vh .2vh 0 #fff,.2vh .2vh 0 #fff}
+#hFtr{height:5.5vh;font-size:2.2vh;background:linear-gradient(rgba(60,100,170,.85),rgba(40,70,130,.9));border-top:.3vh solid #8fb2e6}
+#hMeter{height:2vh;width:20vw}
+#hInd{font-size:1.8vh}
+
 /* ============ リモコン / マイク端末 ============ */
 #remote,#micdev{position:fixed;inset:0;display:flex;flex-direction:column;background:linear-gradient(#0a1c5c,#061033);overflow:hidden}
 .rHdr{display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top) + 10px) 12px 10px;background:linear-gradient(#2d5be0,#0e2a86);border-bottom:2px solid #8fd0ff}
@@ -214,6 +242,7 @@ body.host #verTag{display:block}
   </div>
   <div id="hProg"><i></i></div>
   <div id="hPitch"><canvas id="pitchCv"></canvas></div>
+  <div id="hTech"><span>しゃくり<b id="tkS">0</b></span><span>ビブラート<b id="tkV">0</b></span></div>
   <div id="hLyr"><div id="dots" class="hidden"><i></i><i></i><i></i></div>
     <div class="ly" id="ly0"></div><div class="ly" id="ly1"></div></div>
   <div id="hFtr">
@@ -281,6 +310,7 @@ const FIREBASE_CONFIG = { apiKey:"...", authDomain:"...", projectId:"...", stora
 */
 
 const $=(s,el)=>(el||document).querySelector(s);
+const rubyHtml=t=>esc(t).replace(/｜([^《]+?)《([^》]*?)》/g,'<ruby>$1<rt>$2</rt></ruby>');
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{const v=localStorage.getItem('kr_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},
              set(k,v){try{localStorage.setItem('kr_'+k,JSON.stringify(v))}catch(e){}}};
@@ -294,7 +324,7 @@ function toggleFS(){const d=document,e=d.documentElement,on=d.fullscreenElement|
     else{const f=e.requestFullscreen||e.webkitRequestFullscreen;if(!f)throw 0;const r=f.call(e);r&&r.catch&&r.catch(()=>alert(msg))}}
   catch(x){alert(msg)}}
 ['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,()=>document.body.classList.toggle('isfs',!!(document.fullscreenElement||document.webkitFullscreenElement))));
-const VERSION='1.6.0',VERSION_DATE='2026-12-23';
+const VERSION='1.7.0',VERSION_DATE='2026-12-23';
 document.addEventListener('DOMContentLoaded',()=>{const v=document.getElementById('verTag');if(v)v.textContent='Karaoke v'+VERSION});
 const DEFAULT_SETTINGS={musicVol:100,micVol:100,echoVol:100,sfxVol:100,mv:true,scoring:true,latency:150,micSource:'auto',monitorHostMic:false,hostAEC:false};
 
@@ -333,6 +363,18 @@ function detectPitch(buf,sr,gate){
   return{rms,midi:69+12*Math.log2(f0/440)};
 }
 
+const strip=t=>String(t==null?'':t).replace(/｜([^《]+)《[^》]*》/g,'$1');   // フリガナ記法 ｜漢字《かんじ》
+const KANJI=/[\u4e00-\u9fff々〆]/;
+const kataToHira=x=>x.replace(/[\u30a1-\u30f6]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60));
+function rubyLine(tokens){   // kuromojiのトークン列 → ｜漢字《かな》付きの文字列
+  let out='';
+  for(const tk of tokens){const sf=tk.surface_form;
+    if(!KANJI.test(sf)||!tk.reading||tk.reading==='*'){out+=sf;continue}
+    let rd=kataToHira(tk.reading),pre='',suf='',body=sf;
+    while(body&&!KANJI.test(body[0])&&rd.startsWith(kataToHira(body[0]))){pre+=body[0];body=body.slice(1);rd=rd.slice(1)}
+    while(body&&!KANJI.test(body[body.length-1])&&rd.endsWith(kataToHira(body[body.length-1]))){suf=body[body.length-1]+suf;body=body.slice(0,-1);rd=rd.slice(0,-1)}
+    out+=body&&rd?pre+'｜'+body+'《'+rd+'》'+suf:sf}
+  return out}
 function parseLrc(text){
   const out=[];if(!text)return out;
   const tagRe=/\[(\d+):(\d+(?:\.\d+)?)\]/g;
@@ -352,7 +394,7 @@ function parseLrc(text){
   }
   out.sort((a,b)=>a.t-b.t);
   for(let i=0;i<out.length;i++){
-    const L=out[i],nxt=i+1<out.length?out[i+1].t:L.t+6,n=[...L.text].length;
+    const L=out[i],nxt=i+1<out.length?out[i+1].t:L.t+6,n=[...strip(L.text)].length;
     L.n=n;L.fillEnd=Math.min(nxt-0.12,L.t+Math.max(1.2,n*0.38));
     if(L.fillEnd<L.t+0.3)L.fillEnd=L.t+0.3;
     L.end=L.fillEnd+0.5;
@@ -364,7 +406,7 @@ function lineProgress(L,t){
   if(L.segs){
     let chars=0;
     for(let i=0;i<L.segs.length;i++){
-      const s=L.segs[i],len=[...s.txt].length,nt=i+1<L.segs.length?L.segs[i+1].t:L.fillEnd;
+      const s=L.segs[i],len=[...strip(s.txt)].length,nt=i+1<L.segs.length?L.segs[i+1].t:L.fillEnd;
       if(t>=nt)chars+=len;else if(t>=s.t){chars+=len*(t-s.t)/Math.max(0.05,nt-s.t);break}else break;
     }
     return Math.min(1,chars/L.n);
@@ -943,11 +985,17 @@ const Host={
     this.player.onended=()=>this.finish(true);
     try{await this.player.load(song,st)}finally{$('#hLoad').classList.add('hidden')}
     if(!this.S)return;this.S.loading=false;
-    this.S.range=this.pitchRange();
+    this.S.range=this.pitchRange();this.S.secs=this.buildSecs(this.S);this.S.parts=[];this.S.tk={s:0,v:0,vOn:false,vLast:0};$('#tkS').textContent=$('#tkV').textContent='0';
     this.player.play();this.publish();
     if(this.pubT)clearInterval(this.pubT);this.pubT=setInterval(()=>this.publish(),1000);
   },
   curOff(S){return S.liveOff!=null?S.liveOff:((SONGS[S.song.no]||S.song).lrcOffset||0)},
+  buildSecs(S){const secs=[],L=S.lines;
+    if(S.notes.length){let c=null;for(const n of S.notes){if(!c||n.t-c.e>2||n.t+n.d-c.s0>13){c={s0:n.t,e:n.t+n.d};secs.push(c)}c.e=Math.max(c.e,n.t+n.d)}
+      secs.forEach(c=>{c.s=c.s0-0.6;c.e+=0.6})}
+    else if(L.length){for(let i=0;i<L.length;i+=2){const a=L[i],b=L[i+1]||a;secs.push({s:a.t-0.4,e:b.end,lyr:true})}}
+    else secs.push({s:0,e:Math.max(30,this.player.dur()||30)});
+    return secs},
   pitchRange(){const ns=this.S.notes;if(!ns.length)return[55,76];let lo=Math.min(...ns.map(n=>n.m)),hi=Math.max(...ns.map(n=>n.m));
     if(hi-lo<12){const c=(hi+lo)/2;lo=c-6;hi=c+6}return[lo-2,hi+2]},
   publish(extra){
@@ -1015,7 +1063,15 @@ const Host={
     if(n){const ok=p.midi!=null&&Math.abs(foldDiff(p.midi,n.m))<0.75;S.live+=((ok?1:0)-S.live)*0.08;
       if(ok){const h=n.hits[n.hits.length-1];if(h&&t-h[1]<0.08)h[1]=t;else n.hits.push([t,t])}}
     $('#hMeter i').style.width=Math.round(S.live*100)+'%';
-    if(S.trail.length>200)S.trail.shift();
+    if(S.trail.length>1500)S.trail.shift();
+    // ビブラート・しゃくり（ライブ表示）
+    const tk=S.tk;if(tk){
+      const vs=[];for(let i=S.trail.length-1;i>=0&&vs.length<32;i--){const x=S.trail[i];if(x.m==null)break;vs.unshift(x.m)}
+      const vib=vs.length>=28&&detectVibrato(vs,0.025);
+      if(vib&&!tk.vOn&&t-tk.vLast>0.8){tk.vOn=true;tk.v++;$('#tkV').textContent=tk.v}
+      if(vib)tk.vLast=t;else if(t-tk.vLast>0.5)tk.vOn=false;
+      if(n&&!n.chk&&t-n.t>0.3){n.chk=true;const fr=S.trail.filter(x=>x.m!=null&&x.t>=n.t-0.15&&x.t<=n.t+0.12);
+        if(fr.length>=3&&foldDiff(fr[0].m,n.m)<=-0.8&&foldDiff(fr[fr.length-1].m,fr[0].m)>0.5){tk.s++;$('#tkS').textContent=tk.s}}}
   },
   /* ---- 画面描画 ---- */
   setLines(page){this.page=page;},
@@ -1032,13 +1088,13 @@ const Host={
     let cur=L.findIndex(l=>l.end>t-0.2);if(cur<0)cur=L.length-1;
     const pg=Math.floor(cur/2),show=[L[pg*2],L[pg*2+1]];
     if(this.shownPg!==pg||this.shownSong!==S){this.shownPg=pg;this.shownSong=S;
-      show.forEach((l,i)=>{$('#ly'+i).innerHTML=l?`<span class="b">${esc(l.text)}</span><span class="f">${esc(l.text)}</span>`:''})}
+      show.forEach((l,i)=>{const h=rubyHtml(l&&l.text);$('#ly'+i).innerHTML=l?`<span class="b">${h}</span><span class="f">${h}</span>`:''})}
     show.forEach((l,i)=>{const f=$('#ly'+i+' .f');if(f&&l)f.style.clipPath=`inset(0 ${100-100*lineProgress(l,t)}% 0 0)`});
     // 歌い出しカウントダウン
     const nx=L.find(l=>l.t>t-0.05);let cd=null;
     if(nx&&nx.t-t<=3.6){const prev=L[L.indexOf(nx)-1];if(!prev||nx.t-prev.end>2.5)cd=nx.t-t}
     if(cd!=null&&cd>0){dots.classList.remove('hidden');
-      const idx=L.indexOf(nx),slot=idx%2===0?'ly0':'ly1';dots.style.left=(idx%2===0?9:20)+'vw';dots.style.top=(idx%2===0?-5:9)+'vh';
+      const idx=L.indexOf(nx),slot=idx%2===0?'ly0':'ly1';dots.style.left=(idx%2===0?6:14)+'vw';dots.style.top=(idx%2===0?-2:13)+'vh';
       [...dots.children].forEach((d,i)=>d.style.visibility=(i<Math.ceil(cd)?'visible':'hidden'))}
     else dots.classList.add('hidden');
   },
@@ -1046,33 +1102,65 @@ const Host={
     const cv=$('#pitchCv'),W=cv.clientWidth,H=cv.clientHeight,dpr=Math.min(2,devicePixelRatio||1);
     if(cv.width!==W*dpr||cv.height!==H*dpr){cv.width=W*dpr;cv.height=H*dpr}
     const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
-    const [lo,hi]=S.range||[55,76],ph=W*0.22,span=6,pre=1.4,sx=W/span;
-    const X=tm=>ph+(tm-t)*sx,Y=m=>H-(m-lo)/(hi-lo)*H*0.92-H*0.04;
-    g.strokeStyle='rgba(140,190,255,.15)';g.lineWidth=1;
-    for(let m=Math.ceil(lo);m<=hi;m++){if(m%12===0||m%12===5||m%12===7){g.beginPath();g.moveTo(0,Y(m));g.lineTo(W,Y(m));g.stroke()}}
-    const bh=Math.max(10,H/(hi-lo)*0.8);
+    S.parts=S.parts||[];
+    const now=performance.now(),dt=Math.min(0.1,(now-(S.lastDraw||now))/1000);S.lastDraw=now;
+    const off=this.curOff(S),secs=S.secs||[],sc=c=>c.lyr?{s:c.s+off,e:c.e+off}:c;
+    let si=secs.findIndex(c=>t<=sc(c).e);if(si<0)si=secs.length-1;
+    const c=sc(secs[si]||{s:0,e:30}),[lo,hi]=S.range||[55,76];
+    const x0=W*0.03,x1=W*0.9,top=H*0.06,bot=H*0.78,cx=x0+clamp((t-c.s)/(c.e-c.s),0,1)*(x1-x0);
+    const X=tm=>x0+(tm-c.s)/(c.e-c.s)*(x1-x0),Y=m=>bot-(m-lo)/(hi-lo)*(bot-top);
+    // 五線のような横線
+    g.strokeStyle='rgba(255,255,255,.55)';g.lineWidth=1;
+    for(let i=0;i<9;i++){const y=top+(bot-top)*i/8;g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke()}
+    // 演奏区間
+    g.textBaseline='middle';g.textAlign='left';
+    const N=secs.length,from=N>6?clamp(si-2,0,N-6):0;
+    g.font=`700 ${H*0.075}px sans-serif`;g.fillStyle='#fff';g.shadowColor='#000';g.shadowBlur=4;
+    g.fillText('演奏区間',W*0.7,H*0.07);
+    for(let i=0;i<Math.min(6,N-from);i++){const idx=from+i,cur=idx===si;g.font=`${cur?900:700} ${H*(cur?0.12:0.075)}px sans-serif`;g.fillStyle=cur?'#fff':'rgba(255,255,255,.8)';
+      g.fillText(String(idx+1),W*0.795+i*W*0.033,H*0.07)}
+    g.shadowBlur=0;
+    // 音程バー（区間内は固定、カーソルが左から右へ進む）
+    const bh=Math.max(10,(bot-top)/(hi-lo)*0.8);let active=null;
     for(const n of S.notes){
-      if(n.t+n.d<t-pre||n.t>t+span-pre)continue;
-      const x=X(n.t),w=Math.max(6,n.d*sx),y=Y(n.m)-bh/2;
-      g.fillStyle='rgba(70,140,255,.85)';rr(g,x,y,w,bh,bh/2);g.fill();
-      g.strokeStyle='rgba(255,255,255,.7)';g.lineWidth=2;rr(g,x,y,w,bh,bh/2);g.stroke();
-      g.fillStyle='#ffe45c';
-      for(const h of n.hits){const x0=X(h[0]),x1=X(h[1]);if(x1>x0){rr(g,x0,y+2,Math.max(4,x1-x0),bh-4,(bh-4)/2);g.fill()}}
+      if(n.t+n.d<c.s-0.01||n.t>c.e)continue;
+      const x=X(n.t),w=Math.max(8,(n.d/(c.e-c.s))*(x1-x0)),y=Y(n.m)-bh/2,on=t>=n.t&&t<=n.t+n.d;if(on)active=n;
+      g.fillStyle=on?'#fffbe6':'#f6e8bd';rr(g,x,y,w,bh,bh/2);g.fill();
+      g.strokeStyle='rgba(110,90,50,.9)';g.lineWidth=1.5;rr(g,x,y,w,bh,bh/2);g.stroke();
+      g.fillStyle='#ffa81e';
+      for(const h of n.hits){const xa=X(h[0]),xb=X(h[1]);if(xb>xa){rr(g,xa,y+2,Math.max(4,xb-xa),bh-4,(bh-4)/2);g.fill()}}
     }
-    // 自分の声のライン
-    g.strokeStyle='#ff5d9e';g.lineWidth=Math.max(3,H*0.012);g.lineCap='round';g.lineJoin='round';
-    let prevY=null;g.beginPath();let started=false;
-    const base=(lo+hi)/2;
-    for(const f of S.trail||[]){
-      if(f.m==null||f.t<t-pre){started=false;continue}
+    // 自分の声
+    const trail=(S.trail||[]).filter(f=>f.t>=c.s&&f.t<=t+0.05);
+    const base=(lo+hi)/2;let prevM=null;
+    const path=[];let seg=[];
+    for(const f of trail){
+      if(f.m==null){if(seg.length)path.push(seg);seg=[];continue}
       const tg=S.notes.find(n=>f.t>=n.t-0.05&&f.t<=n.t+n.d+0.05);
-      const ref=tg?tg.m:(prevY!=null?prevY:base);
-      let m=f.m;m+=12*Math.round((ref-m)/12);prevY=m;
-      const x=X(f.t),y=Y(clamp(m,lo-3,hi+3));
-      if(!started){g.moveTo(x,y);started=true}else g.lineTo(x,y);
-    }
-    g.stroke();
-    g.strokeStyle='rgba(255,255,255,.9)';g.lineWidth=2;g.beginPath();g.moveTo(ph,0);g.lineTo(ph,H);g.stroke();
+      const ref=tg?tg.m:(prevM!=null?prevM:base);let m=f.m;m+=12*Math.round((ref-m)/12);prevM=m;
+      seg.push([X(f.t),Y(clamp(m,lo-3,hi+3))])}
+    if(seg.length)path.push(seg);
+    g.lineCap='round';g.lineJoin='round';
+    for(const [col,wd] of [['rgba(255,255,255,.95)',Math.max(7,H*0.04)],['#ff4f9a',Math.max(4,H*0.022)]]){
+      g.strokeStyle=col;g.lineWidth=wd;
+      for(const sg of path){g.beginPath();sg.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.stroke()}}
+    const last=path.length&&path[path.length-1].length?path[path.length-1][path[path.length-1].length-1]:null;
+    const hitting=S.live>0.45&&active||(!S.notes.length&&last&&trail.length&&trail[trail.length-1].t>t-0.15&&trail[trail.length-1].m!=null);
+    // 火花
+    if(hitting&&!S.paused){const ty=active?Y(active.m):(last?last[1]:H*0.4);
+      for(let i=0;i<3;i++)S.parts.push({x:cx,y:ty+(Math.random()-.5)*bh,vx:(Math.random()-.4)*W*0.08,vy:(Math.random()-.5)*H*0.5,life:0,max:0.5+Math.random()*0.4,r:H*(0.02+Math.random()*0.03),c:['#fff','#ffe45c','#ff7ab8','#7fe7ff','#ffb21e'][Math.floor(Math.random()*5)],a:Math.random()*3})}
+    S.parts=S.parts.filter(p=>(p.life+=dt)<p.max);
+    for(const p of S.parts){p.x+=p.vx*dt;p.y+=p.vy*dt;const k=1-p.life/p.max;g.globalAlpha=k;g.fillStyle=p.c;g.shadowColor=p.c;g.shadowBlur=H*0.04;
+      g.save();g.translate(p.x,p.y);g.rotate(p.a+p.life*3);g.beginPath();const R=p.r*(0.5+k);
+      for(let i=0;i<8;i++){const r=i%2?R*0.22:R,an=i*Math.PI/4;g.lineTo(Math.cos(an)*r,Math.sin(an)*r)}g.closePath();g.fill();g.restore()}
+    g.globalAlpha=1;g.shadowBlur=0;
+    // カーソル（縦線＋ハート）
+    g.strokeStyle='rgba(255,255,255,.95)';g.lineWidth=Math.max(3,H*0.014);g.beginPath();g.moveTo(cx,0);g.lineTo(cx,bot+H*0.04);g.stroke();
+    const hs=H*0.11,hy=bot+H*0.1,pulse=hitting?1+0.15*Math.sin(now/70):1;
+    g.save();g.translate(cx,hy);g.scale(pulse,pulse);g.shadowColor=hitting?'#ff7ab8':'#fff';g.shadowBlur=H*(hitting?0.12:0.07);
+    g.fillStyle=hitting?'#fff0f6':'rgba(255,255,255,.92)';g.beginPath();
+    g.moveTo(0,hs*0.9);g.bezierCurveTo(-hs*1.3,hs*0.1,-hs*0.9,-hs*0.9,0,-hs*0.3);g.bezierCurveTo(hs*0.9,-hs*0.9,hs*1.3,hs*0.1,0,hs*0.9);
+    g.closePath();g.fill();g.restore();g.shadowBlur=0;
   },
   async changeCode(){
     const v=await ask(`<h2>接続番号を変更</h2><input id="nc" inputmode="numeric" maxlength="6" value="${this.code}">
@@ -1229,7 +1317,7 @@ const Remote={tab:'home',smode:'title',fa:null,num:'',R:{},q:'',reg:null,
       <div class="npad">${[1,2,3,4,5,6,7,8,9].map(n=>`<button data-act="d" data-v="${n}">${n}</button>`).join('')}
       <button data-act="c">C</button><button data-act="d" data-v="0">0</button><button class="pri" data-act="go">予約</button></div></div>`},
   t_search(){const q=this.q.toLowerCase(),m=this.smode,all=songArr();
-    const plain=l=>(l||'').replace(/\[[^\]]*\]|<[^>]*>/g,'').toLowerCase();
+    const plain=l=>strip((l||'').replace(/\[[^\]]*\]|<[^>]*>/g,'')).toLowerCase();
     const ph={title:'曲名で検索',artist:'歌手名で検索',kw:'曲名・歌手・番号で検索',lyr:'歌詞の一部を入力',all:'絞り込み'}[m]||'検索';
     const inp=`<input id="sq" placeholder="${ph}" value="${esc(this.q)}">`;
     if(m==='artist'&&!this.fa){const as=[...new Set(all.map(s=>s.artist||'(歌手なし)'))].filter(a=>!q||a.toLowerCase().includes(q)).sort();
@@ -1280,7 +1368,7 @@ const Remote={tab:'home',smode:'title',fa:null,num:'',R:{},q:'',reg:null,
       <div class="${mt==='yt'?'':'hidden'}"><input id="r_mv" placeholder="MV用 YouTube URL/ID" value="${esc(r.mvId||'')}"></div>
       <div class="${mt==='file'?'':'hidden'}"><input id="r_mvurl" placeholder="動画のURL（またはファイルを選んでアップロード）" value="${esc(r.mvUrl||'')}"><input type="file" id="r_mvupl" accept="video/*,.mp4,.webm,.mov,.m4v" style="margin-top:8px"><div class="mini" id="r_mvprog"></div></div>
       <div class="${mt==='none'?'hidden':''}" style="margin-top:8px"><div class="mini" style="margin-bottom:4px">再生する音声</div><select id="r_mvaudio"><option value="song" ${r.mvAudio!=='mv'?'selected':''}>上の「音源」の音声を使う（MVは映像だけ）</option><option value="mv" ${r.mvAudio==='mv'?'selected':''}>MV動画の音声を使う（音源は不要）</option></select></div></div>
-      <div class="card"><h3>歌詞（LRC形式）</h3><button class="btn sm" data-act="lrcsearch">LRCLIBで検索（無料）</button>
+      <div class="card"><h3>歌詞（LRC形式）</h3><div class="row" style="flex-wrap:wrap"><button class="btn sm" data-act="lrcsearch">LRCLIBで検索（無料）</button><button class="btn sm" data-act="furi">フリガナを自動で付ける</button><button class="btn sm gray" data-act="furiclr">フリガナを消す</button></div><div class="mini" id="r_fstat">フリガナは機械が付けるので、間違うことがあります（歌詞欄の ｜漢字《かな》 を直接直せます）。</div>
       <input id="r_off" type="number" step="0.1" placeholder="歌詞のタイミング補正（秒。＋で遅らせる）" value="${r.lrcOffset||''}" style="margin-bottom:8px"><textarea id="r_lrc" placeholder="[00:12.30]歌詞の1行目&#10;[00:16.80]歌詞の2行目" style="margin-top:8px">${esc(r.lrc)}</textarea></div>
       <div class="card"><h3>音程（${(r.pitch||[]).length}音）</h3>
       <div class="row"><button class="btn sm" data-act="pgen">ボーカル音源から自動生成</button><button class="btn sm gray" data-act="pedit">手で編集</button><button class="btn sm gray" data-act="pclr">消去</button></div>
@@ -1321,6 +1409,8 @@ const Remote={tab:'home',smode:'title',fa:null,num:'',R:{},q:'',reg:null,
       else if(a==='regcancel'){this.reg=null;this.render()}
       else if(a==='regsave'){this.readForm();await this.saveReg()}
       else if(a==='lrcsearch'){this.readForm();this.lrcSearch()}
+      else if(a==='furi'){this.readForm();this.furigana()}
+      else if(a==='furiclr'){this.readForm();this.reg.lrc=strip(this.reg.lrc);this.render()}
       else if(a==='pclr'){this.readForm();this.reg.pitch=[];this.render()}
       else if(a==='pgen'){this.readForm();$('#r_vocal').click()}
       else if(a==='pedit'){this.readForm();this.pitchEditor()}
@@ -1349,6 +1439,17 @@ const Remote={tab:'home',smode:'title',fa:null,num:'',R:{},q:'',reg:null,
     r.no=String(r.no).padStart(6,'0');
     r.dur=r.pitch&&r.pitch.length?Math.ceil(Math.max(...r.pitch.map(n=>n.t+n.d))+5):0;
     try{await this.backend.saveSong(clean(r));this.reg=null;this.flash('保存しました: '+r.title)}catch(e){alert('保存に失敗: '+e.message)}},
+  async furigana(){
+    const st=$('#r_fstat'),r=this.reg;if(!r.lrc.trim()){st.textContent='先に歌詞を入れてください';return}
+    try{
+      if(!window._kuro){st.textContent='辞書を読み込み中…（初回のみ・十数MB）';
+        await loadScript('https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/build/kuromoji.js');
+        window._kuro=await new Promise((res,rej)=>kuromoji.builder({dicPath:'https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/dict/'}).build((e,t)=>e?rej(e):res(t)))}
+      st.textContent='フリガナを付けています…';await sleep(0);
+      const tag=/(\[[^\]]*\]|<[^>]*>)/;
+      r.lrc=strip(r.lrc).split(/\r?\n/).map(line=>line.split(tag).map(p=>(tag.test(p)||!KANJI.test(p))?p:rubyLine(window._kuro.tokenize(p))).join('')).join('\n');
+      this.render();setTimeout(()=>{const e=$('#r_fstat');if(e)e.textContent='付けました。間違いは歌詞欄で直せます。'},0)
+    }catch(e){st.textContent='失敗: '+(e&&e.message||'辞書を読み込めませんでした（ネット接続を確認してください）')}},
   async lrcSearch(){
     const r=this.reg;if(!r.title){alert('曲名を入れてから検索してください');return}
     const res=await ask(`<h2>歌詞を検索中…</h2><div id="lr" class="mini">LRCLIB に問い合わせています</div><button class="btn gray big" id="cx" style="margin-top:10px">閉じる</button>`,async(m,close)=>{
