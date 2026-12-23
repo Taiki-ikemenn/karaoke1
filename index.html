@@ -252,7 +252,7 @@ body.host #verTag{display:block}
     <button class="green" data-t="queue">予約確認</button><button class="blue" data-t="ctrl">音量/操作</button><button class="stop" id="rStop">演奏停止</button></div>
   <div id="rInfo"><span id="rVer"></span><button class="chip" onclick="toggleFS()">全画面</button><button class="chip" id="rCodeBtn">接続番号 ----</button><span class="chip ng" id="rStat">本体を探し中</span></div>
   <div id="rBody"></div>
-  <div id="rBar"><div id="rNowT"></div><button id="bIntro">前奏スキップ</button><button class="pp" id="bPP">一時停止</button><button id="bSkip">次の曲</button></div>
+  <div id="rBar"><div id="rNowT"></div><button id="bIntro">前奏スキップ</button><button id="bTap" style="background:#d3202a;border-color:#ff7a80">歌い出し!</button><button class="pp" id="bPP">一時停止</button><button id="bSkip">次の曲</button></div>
 </div>
 
 <!-- ====== マイク端末 ====== -->
@@ -294,7 +294,7 @@ function toggleFS(){const d=document,e=d.documentElement,on=d.fullscreenElement|
     else{const f=e.requestFullscreen||e.webkitRequestFullscreen;if(!f)throw 0;const r=f.call(e);r&&r.catch&&r.catch(()=>alert(msg))}}
   catch(x){alert(msg)}}
 ['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,()=>document.body.classList.toggle('isfs',!!(document.fullscreenElement||document.webkitFullscreenElement))));
-const VERSION='1.5.1',VERSION_DATE='2026-12-23';
+const VERSION='1.6.0',VERSION_DATE='2026-12-23';
 document.addEventListener('DOMContentLoaded',()=>{const v=document.getElementById('verTag');if(v)v.textContent='Karaoke v'+VERSION});
 const DEFAULT_SETTINGS={musicVol:100,micVol:100,echoVol:100,sfxVol:100,mv:true,scoring:true,latency:150,micSource:'auto',monitorHostMic:false,hostAEC:false};
 
@@ -834,7 +834,7 @@ const Host={
     let code=store.get('code',null);if(!code){code=String(1000+Math.floor(Math.random()*9000));store.set('code',code)}
     this.code=code;$('#hCode').textContent=code;$('#idleCode').textContent=code;
     $('#idleUrl').textContent='リモコン: '+location.origin+location.pathname.replace(/index\.html$/,'').replace(/[!！]$/,'')+'　／ マイク端末: 末尾に ?mic';
-    this.room=backend.room(code);
+    this.backend=backend;this.room=backend.room(code);
     this.player=new Player(this.engine);
     backend.onSongs(l=>{setSongList(l)});
     this.firstSnap=true;
@@ -906,8 +906,15 @@ const Host={
   },
   exec(c){
     if(c.type==='skip'){if(this.S)this.finish(false);else if(this.resTimer){clearTimeout(this.resTimer);this.afterResult()}}
+    else if(c.type==='lrcoff'&&this.S){this.S.liveOff=+c.val||0}
+    else if(c.type==='lyrtap'&&this.S&&!this.S.loading){
+      const S=this.S,first=S.lines.length?S.lines[0].t:null;
+      const tap=this.player.time()-(Date.now()-c.t)/1000-0.15;   // 通信遅れ・押すまでの反応遅れを補正
+      let off=null;if(first!=null&&tap>first-10&&tap<first+30)off=Math.round((tap-first)*10)/10;
+      if(off!=null){S.liveOff=off;this.backend.saveSong(clean({...(SONGS[S.song.no]||S.song),lrcOffset:off})).catch(()=>{})}
+      this.room.patch({ack:{id:c.id,off}})}
     else if(c.type==='skipintro'&&this.S&&!this.S.loading){
-      const S=this.S,off=(SONGS[S.song.no]||S.song).lrcOffset||0,first=[S.lines.length?S.lines[0].t+off:1e9,S.notes.length?S.notes[0].t:1e9].reduce((a,b)=>Math.min(a,b)),
+      const S=this.S,off=this.curOff(S),first=[S.lines.length?S.lines[0].t+off:1e9,S.notes.length?S.notes[0].t:1e9].reduce((a,b)=>Math.min(a,b)),
         to=first-5,now=this.player.time();
       if(first<1e8&&to>now+1){this.player.seek(to);S.trail=[]}}
     else if(c.type==='pause'&&this.S){this.player.pause();this.S.paused=true;this.publish()}
@@ -940,6 +947,7 @@ const Host={
     this.player.play();this.publish();
     if(this.pubT)clearInterval(this.pubT);this.pubT=setInterval(()=>this.publish(),1000);
   },
+  curOff(S){return S.liveOff!=null?S.liveOff:((SONGS[S.song.no]||S.song).lrcOffset||0)},
   pitchRange(){const ns=this.S.notes;if(!ns.length)return[55,76];let lo=Math.min(...ns.map(n=>n.m)),hi=Math.max(...ns.map(n=>n.m));
     if(hi-lo<12){const c=(hi+lo)/2;lo=c-6;hi=c+6}return[lo-2,hi+2]},
   publish(extra){
@@ -956,7 +964,7 @@ const Host={
     this.player.onended=null;const frames=this.frames;this.player.stop();
     const sc=this.settings.scoring&&natural&&frames.filter(f=>f.m!=null).length>40;
     if(!sc){this.showIdle();this.maybeStartNext();return}
-    const off=(SONGS[S.song.no]||S.song).lrcOffset||0,r=scoreSong(S.notes,frames,S.lines.map(l=>({...l,t:l.t+off,end:l.end+off})));
+    const off=this.curOff(S),r=scoreSong(S.notes,frames,S.lines.map(l=>({...l,t:l.t+off,end:l.end+off})));
     this.showResult(S,r);
   },
   async showResult(S,r){
@@ -1013,7 +1021,7 @@ const Host={
   setLines(page){this.page=page;},
   drawLoop(){
     const loop=()=>{requestAnimationFrame(loop);const S=this.S;if(!S)return;
-      const t=this.player.time()||0,off=(SONGS[S.song.no]||S.song).lrcOffset||0,du=this.player.dur()||0;
+      const t=this.player.time()||0,off=this.curOff(S),du=this.player.dur()||0;
       $('#hProg i').style.width=(du?Math.min(100,t/du*100):0)+'%';
       this.drawLyrics(S,t-off);this.drawPitch(S,t)};
     loop();
@@ -1141,7 +1149,12 @@ const Remote={tab:'home',smode:'title',fa:null,num:'',R:{},q:'',reg:null,
     $('#rCodeBtn').textContent='接続番号 '+code;$('#rCodeBtn').onclick=async()=>{const c=await askCode(this.code);if(c){store.set('code_remote',c);location.reload()}};
     this.room=backend.room(code);
     $('#rVer').textContent='Karaoke v'+VERSION;
-    this.room.onData(d=>{d.queue=nq(d.queue);this.R=d;this.status();this.bar();if(!['ctrl','reg','data'].includes(this.tab)&&!this.typing())this.render()});
+    this.room.onData(d=>{d.queue=nq(d.queue);
+      let first=false;if(this.ackInit===undefined){this.ackInit=true;first=true;this.lastAck=d.ack&&d.ack.id}
+      if(!first&&d.ack&&d.ack.id!==this.lastAck){this.lastAck=d.ack.id;{const n=(d.now||{}).no;
+        if(d.ack.off==null)this.flash('測定できません（最初の歌詞の前後で押してください）');
+        else{if(SONGS[n])SONGS[n].lrcOffset=d.ack.off;const v=$('#offV');if(v)v.textContent=(d.ack.off>0?'+':'')+d.ack.off.toFixed(1)+'秒';this.flash('歌詞のズレを '+(d.ack.off>0?'+':'')+d.ack.off.toFixed(1)+'秒 に調整しました')}}}
+      this.R=d;this.status();this.bar();if(!['ctrl','reg','data'].includes(this.tab)&&!this.typing())this.render()});
     backend.onSongs(l=>{setSongList(l);if(['search','num','reg','hist'].includes(this.tab))if(!this.typing())this.render()});
     setInterval(()=>this.status(),3000);
     document.querySelectorAll('#rTop [data-t]').forEach(b=>b.onclick=()=>{this.tab=b.dataset.t;this.render()});
@@ -1149,6 +1162,7 @@ const Remote={tab:'home',smode:'title',fa:null,num:'',R:{},q:'',reg:null,
     $('#bPP').onclick=()=>this.cmd((this.R.now||{}).status==='paused'?'resume':'pause');
     $('#bSkip').onclick=()=>this.cmd('skip');
     $('#bIntro').onclick=()=>this.cmd('skipintro');
+    $('#bTap').onclick=()=>{if(!(this.R.now||{}).no){alert('演奏中に押してください');return}this.cmd('lyrtap')};
     this.render();
   },
   typing(){const a=document.activeElement;return a&&['INPUT','TEXTAREA','SELECT'].includes(a.tagName)},
@@ -1232,7 +1246,8 @@ const Remote={tab:'home',smode:'title',fa:null,num:'',R:{},q:'',reg:null,
     const no=n.no,off=no&&SONGS[no]?(SONGS[no].lrcOffset||0):0;
     return `<div class="card"><h3>歌詞のタイミング調整（演奏中の曲）</h3><div style="text-align:center;font-size:26px;font-weight:900;color:#d3202a" id="offV">${off>0?'+':''}${off.toFixed(1)}秒</div>
       <div class="row" style="flex-wrap:wrap;justify-content:center;margin-top:8px">${[-1,-0.5,-0.1,0.1,0.5,1].map(d=>`<button class="btn sm" data-act="off" data-d="${d}">${d>0?'+':''}${d}</button>`).join('')}<button class="btn sm gray" data-act="off" data-d="0">リセット</button></div>
-      <div class="mini" style="margin-top:6px">歌詞が音より早い → ＋ ／ 遅い → −。曲ごとに保存されます。</div></div>`+this.t_set0()+`<div class="card"><div class="sw"><span>MV（背景に動画）</span><input type="checkbox" data-set="mv" ${st.mv?'checked':''}></div>
+      <div class="mini" style="margin-top:6px">歌詞が音より早い → ＋ ／ 遅い → −。曲ごとに保存されます。</div>
+      <div class="mini" style="margin-top:6px"><b>自動で測る:</b> 演奏中、<b>実際に歌い出しの声が聞こえた瞬間</b>に、下の赤い「歌い出し!」ボタンを押すと、ズレを自動で設定します（歌い出し付近で押してください）。</div></div>`+this.t_set0()+`<div class="card"><div class="sw"><span>MV（背景に動画）</span><input type="checkbox" data-set="mv" ${st.mv?'checked':''}></div>
       <div class="sw"><span>採点</span><input type="checkbox" data-set="scoring" ${st.scoring?'checked':''}></div></div>
       <div class="card"><h3>マイク</h3><button class="btn big ${MicClient.on?'pink':''}" data-act="mic">${MicClient.on?'このスマホのマイクをOFF':'このスマホをマイクにする'}</button>
       <div class="lvl"><i id="rLvl"></i></div><div class="mini">${MicClient.on?(MicClient.state==='connected'?'本体に接続中。声は本体から出ます':'接続中…'):'ONにすると、この端末の声が本体に入ります'}</div></div>`+this.queueCard()},
@@ -1283,7 +1298,7 @@ const Remote={tab:'home',smode:'title',fa:null,num:'',R:{},q:'',reg:null,
       if(a==='artback'){e.preventDefault();this.fa=null;this.render();return}
       if(a==='bk0'||a==='bk1'){this.backup(a==='bk1');return}
       if(a==='off'){const no=(this.R.now||{}).no,sg=SONGS[no];if(!sg){alert('曲を演奏中に調整してください');return}
-        const d=+t.dataset.d,v=d===0?0:Math.round(((sg.lrcOffset||0)+d)*10)/10;sg.lrcOffset=v;
+        const d=+t.dataset.d,v=d===0?0:Math.round(((sg.lrcOffset||0)+d)*10)/10;sg.lrcOffset=v;this.cmd('lrcoff',v);
         $('#offV').textContent=(v>0?'+':'')+v.toFixed(1)+'秒';this.backend.saveSong(clean(sg));return}
       if(a==='bkr'){$('#bkf').click();return}
       if(a==='d'){if(this.num.length<6)this.num+=t.dataset.v;this.render()}
