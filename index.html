@@ -183,6 +183,7 @@ body.watch #hScore,body.noscore #hScore{display:none}
 @keyframes telop{0%{opacity:0;transform:translateY(2vh)}12%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0}}
 #hTelop .n{display:inline-block;background:#d3202a;color:#fff;font-weight:900;font-size:3vh;padding:.4vh 1.6vh;border-radius:.8vh}
 #hTelop .t{font-size:10vh;font-weight:900;color:#fff;margin:1vh 4vw;text-shadow:-.4vh -.4vh 0 #000,.4vh -.4vh 0 #000,-.4vh .4vh 0 #000,.4vh .4vh 0 #000,0 1vh 2vh rgba(0,0,0,.7);line-height:1.15}
+#hTelop .o{display:inline-block;margin-top:1.4vh;font-size:3vh;font-weight:800;color:#ffd23f;background:rgba(0,0,0,.55);padding:.4vh 1.6vh;border-radius:1vh}
 #hTelop .a{font-size:4.6vh;color:#fff;font-weight:700;text-shadow:0 0 .8vh #000,0 0 .8vh #000}
 #resExtra{font-size:2.4vh;color:#e6f1ff;margin-top:1.2vh;line-height:1.6;max-width:84vw}
 #resExtra b{color:#ffd23f}
@@ -1167,7 +1168,7 @@ function toggleFS(){const d=document,e=d.documentElement,on=d.fullscreenElement|
     else{const f=e.requestFullscreen||e.webkitRequestFullscreen;if(!f)throw 0;const r=f.call(e);r&&r.catch&&r.catch(()=>alert(msg))}}
   catch(x){alert(msg)}}
 ['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,()=>document.body.classList.toggle('isfs',!!(document.fullscreenElement||document.webkitFullscreenElement))));
-const VERSION='3.2.0',VERSION_DATE='2026-12-23';
+const VERSION='3.2.1',VERSION_DATE='2026-12-23';
 document.addEventListener('DOMContentLoaded',()=>{const v=document.getElementById('verTag');if(v)v.textContent='Karaoke v'+VERSION});
 const DEFAULT_SETTINGS={musicVol:100,micVol:100,echoVol:100,sfxVol:100,mv:true,scoring:true,latency:150,micSource:'auto',monitorHostMic:false,hostAEC:false,duet:false,vc:'none'};
 const VC_LIST=[['none','なし'],['hi','高い声'],['kids','こども'],['helium','ヘリウム'],['lo','低い声'],['oyaji','おじさん'],['demon','魔王'],['robot','ロボット'],['alien','宇宙人'],['harm','ハモり上'],['harml','ハモり下'],['chorus','合唱'],['yama','やまびこ'],['hall','ホール'],['trem','ふるえ'],['vib','ビブラート'],['radio','ラジオ'],['tel','電話'],['mega','メガホン']];
@@ -1970,7 +1971,7 @@ const Host={
       if(this.S!==S)return;ls.forEach((l,i)=>{l.text=rubyLine(toks[i])})}
     catch(e){console.warn('auto ruby',e)}},
   telop(song){const e=$('#hTelop');e.classList.remove('show');void e.offsetWidth;
-    e.innerHTML=`<span class="n">No.${esc(song.no)}</span><div class="t">${esc(song.title)}</div><div class="a">${esc(song.artist||'')}</div>`;e.classList.add('show')},
+    e.innerHTML=`<span class="n">No.${esc(song.no)}</span><div class="t">${esc(song.title)}</div><div class="a">${esc(song.artist||'')}</div><div class="o">歌詞ズレ ${((SONGS[song.no]||song).lrcOffset||0)>0?'+':''}${(((SONGS[song.no]||song).lrcOffset||0)).toFixed(1)}秒</div>`;e.classList.add('show')},
   stopIdleDemo(){clearInterval(this.demoT);this.demoT=null},
   startIdleDemo(){this.stopIdleDemo();this.demoI=0;this.demoStep();this.demoT=setInterval(()=>this.demoStep(),7000)},
   async demoStep(){
