@@ -1148,7 +1148,7 @@ function toggleFS(){const d=document,e=d.documentElement,on=d.fullscreenElement|
     else{const f=e.requestFullscreen||e.webkitRequestFullscreen;if(!f)throw 0;const r=f.call(e);r&&r.catch&&r.catch(()=>alert(msg))}}
   catch(x){alert(msg)}}
 ['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,()=>document.body.classList.toggle('isfs',!!(document.fullscreenElement||document.webkitFullscreenElement))));
-const VERSION='2.1.1',VERSION_DATE='2026-12-23';
+const VERSION='2.2.0',VERSION_DATE='2026-12-23';
 document.addEventListener('DOMContentLoaded',()=>{const v=document.getElementById('verTag');if(v)v.textContent='Karaoke v'+VERSION});
 const DEFAULT_SETTINGS={musicVol:100,micVol:100,echoVol:100,sfxVol:100,mv:true,scoring:true,latency:150,micSource:'auto',monitorHostMic:false,hostAEC:false};
 
@@ -1859,7 +1859,7 @@ const Host={
     try{await this.player.load(song,st)}finally{$('#hLoad').classList.add('hidden')}
     if(!this.S)return;this.S.loading=false;
     this.S.range=this.pitchRange();this.S.secs=this.buildSecs(this.S);this.S.sc={sum:0,n:0};this.S.scIdx=0;this.S.parts=[];this.S.tk={s:0,v:0,vOn:false,vLast:0};$('#tkS').textContent=$('#tkV').textContent='0';
-    this.player.play();this.publish();this.telop(song);$('#scV').textContent='0.00';this.stopIdleDemo();
+    this.player.play();this.publish();this.telop(song);this.autoRuby(this.S);$('#scV').textContent='0.00';this.stopIdleDemo();
     if(this.pubT)clearInterval(this.pubT);this.pubT=setInterval(()=>this.publish(),1000);
   },
   curOff(S){return S.liveOff!=null?S.liveOff:((SONGS[S.song.no]||S.song).lrcOffset||0)},
@@ -1869,6 +1869,12 @@ const Host={
     else if(L.length){for(let i=0;i<L.length;i+=2){const a=L[i],b=L[i+1]||a;secs.push({s:a.t-0.4,e:b.end,lyr:true})}}
     else secs.push({s:0,e:Math.max(30,this.player.dur()||30)});
     return secs},
+  async autoRuby(S){
+    try{if(!S.lines.length||S.lines.some(l=>/《/.test(l.text)))return;
+      if(!window._kuro){if(!window.kuromoji)await loadScript('https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/build/kuromoji.js');
+        window._kuro=await new Promise((res,rej)=>kuromoji.builder({dicPath:'https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/dict/'}).build((e,t)=>e?rej(e):res(t)))}
+      for(const l of S.lines)if(!l.segs&&KANJI.test(l.text))l.text=rubyLine(window._kuro.tokenize(l.text))}
+    catch(e){console.warn('auto ruby',e)}},
   telop(song){const e=$('#hTelop');e.classList.remove('show');void e.offsetWidth;
     e.innerHTML=`<span class="n">No.${esc(song.no)}</span><div class="t">${esc(song.title)}</div><div class="a">${esc(song.artist||'')}</div>`;e.classList.add('show')},
   stopIdleDemo(){clearInterval(this.demoT);this.demoT=null},
@@ -2005,9 +2011,10 @@ const Host={
     let cur=L.findIndex(l=>l.end>t-0.2);if(cur<0)cur=L.length-1;
     // 偶数行は上段・奇数行は下段。歌い終わった段にはすぐ次の次の行が入る（今の行＋次の行が常に見える）
     const slots=[null,null];slots[cur%2]=L[cur];slots[(cur+1)%2]=L[cur+1]||null;
-    if(this.shownSong!==S){this.slotL=[undefined,undefined];this.shownSong=S}
+    if(this.shownSong!==S){this.slotL=[undefined,undefined];this.slotT=[];this.shownSong=S}
     slots.forEach((l,i)=>{
-      if(this.slotL[i]!==l){this.slotL[i]=l;const h=rubyHtml(l&&l.text);$('#ly'+i).innerHTML=l?`<span class="b">${h}</span><span class="f">${h}</span>`:''}
+      if(this.slotL[i]!==l||(l&&this.slotT[i]!==l.text)){this.slotL[i]=l;this.slotT[i]=l&&l.text;const h=rubyHtml(l&&l.text),el=$('#ly'+i);el.innerHTML=l?`<span class="b">${h}</span><span class="f">${h}</span>`:'';
+        el.style.fontSize='';if(l){const avail=innerWidth*0.97-el.offsetLeft,w=el.scrollWidth;if(w>avail)el.style.fontSize=(parseFloat(getComputedStyle(el).fontSize)*avail/w*0.98)+'px'}}
       $('#ly'+i).classList.toggle('next',i!==cur%2);
       const f=$('#ly'+i+' .f');if(f&&l)f.style.clipPath=`inset(0 ${100-100*lineProgress(l,t)}% 0 0)`});
     // 歌い出しカウントダウン
