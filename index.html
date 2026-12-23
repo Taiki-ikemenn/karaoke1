@@ -426,6 +426,7 @@ class LocalBackend{
   async deleteSong(no){const m=this._songs();delete m[no];store.set('songs',m);this.songBC.postMessage(1);this._fire()}
   _fire(){this.songBC.onmessage&&this.songBC.onmessage()}
   async upload(file,name,onProg){onProg&&onProg(1);return URL.createObjectURL(file)}
+  async fetchFile(id){throw new Error('ローカルモードでは使えません')}
 }
 class LocalRoom{
   constructor(code){this.key='room_'+code;this.bc=new BroadcastChannel('kr-room-'+code);this.cbs=[];this.sigcbs=[]
@@ -439,18 +440,35 @@ class LocalRoom{
   sigOn(cb){this.sigcbs.push(cb);return()=>{this.sigcbs=this.sigcbs.filter(f=>f!==cb)}}
   async cleanup(){}
 }
+const FILECACHE={};let KB=null;
+async function resolveFile(u){return u&&u.startsWith('fs:')?KB.fetchFile(u.slice(3)):u}
 class FireBackend{
-  constructor(db,storage){this.kind='firebase';this.db=db;this.storage=storage}
+  constructor(db){this.kind='firebase';this.db=db}
   room(code){return new FireRoom(this.db,code)}
   onSongs(cb){return this.db.collection('karaoke_songs').onSnapshot(s=>cb(s.docs.map(d=>d.data())),e=>console.warn('songs',e))}
   async saveSong(s){await this.db.collection('karaoke_songs').doc(s.no).set(clean(s))}
   async deleteSong(no){await this.db.collection('karaoke_songs').doc(no).delete()}
+  // Storageは使わず、ファイルを分割して Firestore（karaoke_files）に保存する
   async upload(file,name,onProg){
-    if(!this.storage)throw new Error('storageBucket が未設定です');
-    const ref=this.storage.ref('karaoke/'+Date.now()+'_'+name.replace(/[^\w.\-]/g,'_')),task=ref.put(file);
-    await new Promise((res,rej)=>task.on('state_changed',s=>onProg&&onProg(s.bytesTransferred/s.totalBytes),rej,res));
-    return await ref.getDownloadURL();
+    const CH=900*1024,MAX=30*1024*1024;
+    if(file.size>MAX)throw new Error('ファイルが大きすぎます（'+Math.round(file.size/1048576)+'MB。上限30MB）。短くするか圧縮してください');
+    const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6),n=Math.ceil(file.size/CH),ref=this.db.collection('karaoke_files').doc(id);
+    await ref.set({name,type:file.type||'',size:file.size,n,t:Date.now()});
+    for(let i=0;i<n;i++){
+      const u8=new Uint8Array(await file.slice(i*CH,(i+1)*CH).arrayBuffer());
+      await ref.collection('chunks').doc(String(i).padStart(4,'0')).set({i,d:firebase.firestore.Blob.fromUint8Array(u8)});
+      onProg&&onProg((i+1)/n)}
+    return 'fs:'+id;
   }
+  async fetchFile(id){
+    FILECACHE[id]=FILECACHE[id]||(async()=>{
+      const ref=this.db.collection('karaoke_files').doc(id),m=await ref.get();if(!m.exists)throw new Error('ファイルが見つかりません');
+      const q=await ref.collection('chunks').orderBy('i').get(),parts=[];q.forEach(d=>parts.push(d.data().d.toUint8Array()));
+      return URL.createObjectURL(new Blob(parts,{type:m.data().type||'application/octet-stream'}))})();
+    try{return await FILECACHE[id]}catch(e){delete FILECACHE[id];throw e}
+  }
+  async deleteFile(id){const ref=this.db.collection('karaoke_files').doc(id),q=await ref.collection('chunks').get();
+    await Promise.all(q.docs.map(d=>d.ref.delete()));await ref.delete();delete FILECACHE[id]}
 }
 class FireRoom{
   constructor(db,code){this.db=db;this.ref=db.collection('karaoke_rooms').doc(code)}
@@ -474,9 +492,8 @@ function parseFbConfig(txt){
 async function makeFirebase(cfg){
   const V='10.12.2',B='https://www.gstatic.com/firebasejs/'+V+'/';
   await loadScript(B+'firebase-app-compat.js');await loadScript(B+'firebase-firestore-compat.js');
-  if(cfg.storageBucket)await loadScript(B+'firebase-storage-compat.js');
   if(!firebase.apps.length)firebase.initializeApp(cfg);
-  return new FireBackend(firebase.firestore(),cfg.storageBucket?firebase.storage():null);
+  return new FireBackend(firebase.firestore());
 }
 function ask(html,onMount){
   return new Promise(res=>{
@@ -600,14 +617,15 @@ class Player{
     this.vol=st.musicVol;const wrap=$('#mvWrap');
     wrap.innerHTML='<div id="ytHost"></div>';wrap.className='off';
     this.mvEl=null;
-    if(song.mvAudio==='mv'&&(song.mvUrl||song.mvId)){   // MVの動画の音声を使う
-      if(song.mvUrl){this.kind='file';await this.loadFile(song.mvUrl,st,true);wrap.className=st.mv?'':'off'}
+    const mvUrl=await resolveFile(song.mvUrl),aUrl=a.type==='file'?await resolveFile(a.url):'';
+    if(song.mvAudio==='mv'&&(mvUrl||song.mvId)){   // MVの動画の音声を使う
+      if(mvUrl){this.kind='file';await this.loadFile(mvUrl,st,true);wrap.className=st.mv?'':'off'}
       else{this.kind='yt';await this.loadYT(ytId(song.mvId),st,false,st.mv)}
       return}
-    if(a.type==='file')await this.loadFile(a.url,st);
+    if(a.type==='file')await this.loadFile(aUrl,st);
     else if(a.type==='yt')await this.loadYT(ytId(a.ytId||a.url),st,false,st.mv);
     if(a.type!=='yt'&&st.mv){
-      if(song.mvUrl)await this.loadMvFile(song.mvUrl);
+      if(mvUrl)await this.loadMvFile(mvUrl);
       else if(song.mvId)this.mv=await this.loadYT(song.mvId,st,true,true,true)}
   }
   loadMvFile(url){   // 音声は使わない（映像のみ・ミュート）
@@ -1098,7 +1116,8 @@ const Remote={tab:'reserve',num:'',R:{},q:'',reg:null,
       else if(a==='rstfb'){if(confirm('Firebase設定をリセットしますか？'))resetBackend()}
       else if(a==='new'){this.reg={no:'',title:'',artist:'',audio:{type:'file',url:''},mvId:'',lrc:'',pitch:[]};this.render()}
       else if(a==='edit'){this.reg=clean(SONGS[t.dataset.no]);this.render()}
-      else if(a==='rm'){if(confirm('削除しますか？')){await this.backend.deleteSong(t.dataset.no)}}
+      else if(a==='rm'){if(confirm('削除しますか？')){const s=SONGS[t.dataset.no]||{};await this.backend.deleteSong(t.dataset.no);
+        for(const u of[(s.audio||{}).url,s.mvUrl])if(u&&u.startsWith('fs:')&&this.backend.deleteFile)this.backend.deleteFile(u.slice(3)).catch(()=>{})}}
       else if(a==='regcancel'){this.reg=null;this.render()}
       else if(a==='regsave'){this.readForm();await this.saveReg()}
       else if(a==='lrcsearch'){this.readForm();this.lrcSearch()}
@@ -1118,7 +1137,7 @@ const Remote={tab:'reserve',num:'',R:{},q:'',reg:null,
       if(t.id==='r_vocal'&&t.files[0]){this.genPitch(t.files[0])}};
   },
   async upload(f,target,prog){const p=$('#'+prog);try{p.textContent='アップロード中…';const url=await this.backend.upload(f,f.name,v=>p.textContent='アップロード中 '+Math.round(v*100)+'%');
-      $('#'+target).value=url;p.textContent='完了'+(this.backend.kind==='local'?'（ローカルモードでは再読込すると無効になります）':'')}catch(e){p.textContent='失敗: '+e.message+'（FirebaseのStorageを有効にするか、URLを直接入力してください）'}},
+      $('#'+target).value=url;p.textContent='完了'+(this.backend.kind==='local'?'（ローカルモードでは再読込すると無効になります）':'')}catch(e){p.textContent='失敗: '+e.message+'（URLを直接入力することもできます）'}},
   async saveReg(){
     const r=this.reg;if(!r.title){alert('曲名を入力してください');return}
     const mvOnly=r.mvAudio==='mv'&&(r.mvUrl||r.mvId);
@@ -1177,7 +1196,7 @@ const Remote={tab:'reserve',num:'',R:{},q:'',reg:null,
    --------------------------------------------------------------- */
 (async function boot(){
   const role=detectRole();
-  const backend=await initBackend();
+  const backend=await initBackend();KB=backend;
   if(role==='host')Host.main(backend);
   else if(role==='mic')micMain(backend);
   else Remote.main(backend);

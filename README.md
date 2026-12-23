@@ -19,7 +19,7 @@
 
 ## Firebase の準備（予約・マイク接続・曲共有）
 
-1. Firebase でプロジェクトを作り、Firestore を有効化（Storage は音源アップロードを使う場合）。
+1. Firebase でプロジェクトを作り、Firestore を有効化（Storage・Realtime Database は使いません）。
 2. 最初の画面に `firebaseConfig` を貼り付ける（各端末に保存）。`index.html` 冒頭の `FIREBASE_CONFIG` に直接書いてもOK。
 3. Firestore ルール例（家庭内利用向けの簡易版。公開運用する場合は絞ってください）:
 
@@ -29,21 +29,20 @@ service cloud.firestore {
   match /databases/{database}/documents {
     match /karaoke_rooms/{room=**} { allow read, write: if true; }
     match /karaoke_songs/{song} { allow read, write: if true; }
+    match /karaoke_files/{f=**} { allow read, write: if true; }
   }
 }
 ```
 
-4. 音源を Firebase Storage に置く場合は、音量150%やエコー処理のため CORS 設定が必要です:
-   `gsutil cors set cors.json gs://<バケット>`（`[{"origin":["*"],"method":["GET"],"maxAgeSeconds":3600}]`）。
-   CORS が無い場合は自動で通常再生に切り替わりますが、音量は100%まで・エコー/リミッターは音源には掛かりません。
+4. アップロードしたファイル（音源・MV）は Storage ではなく、分割して Firestore の `karaoke_files` に保存されます（1ファイル30MBまで。無料枠の書き込み・読み取り回数に注意）。
 
 「ローカルで試す」を選ぶと Firebase なしで、同じブラウザ内のタブ同士だけで動作確認できます。
 
 ## 曲の登録（リモコン →「曲登録」）
 
 - 曲番号・曲名・歌手
-- 音源: 音声ファイル（アップロード or URL）／ YouTube（音声もYouTube。音量は100%まで）
-- MV: YouTube URL/ID（任意。本体で背景に映る／設定でオフ可）
+- 音源: ファイル（mp3・mp4など。アップロード or URL）／ YouTube（音声もYouTube。音量は100%まで）
+- MV: YouTube または動画ファイル（任意）。音声は「音源」か「MV動画」のどちらを使うか選べます
 - 歌詞: LRC 形式。**LRCLIB**（無料）で検索して取り込めます
 - 音程: ボーカルのみ音源から自動生成、または簡易エディタで手入力。無い曲はリズム・安定性・表現力のみで採点
 - 同梱の「デモソング」（番号 000001）は、オケも歌詞も音程も内蔵した動作確認用です
