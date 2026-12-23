@@ -1209,9 +1209,9 @@ function toggleFS(){const d=document,e=d.documentElement,on=d.fullscreenElement|
     else{const f=e.requestFullscreen||e.webkitRequestFullscreen;if(!f)throw 0;const r=f.call(e);r&&r.catch&&r.catch(()=>alert(msg))}}
   catch(x){alert(msg)}}
 ['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,()=>document.body.classList.toggle('isfs',!!(document.fullscreenElement||document.webkitFullscreenElement))));
-const VERSION='3.5.0',VERSION_DATE='2026-12-24';
+const VERSION='3.5.1',VERSION_DATE='2026-12-24';
 document.addEventListener('DOMContentLoaded',()=>{const v=document.getElementById('verTag');if(v)v.textContent='Karaoke v'+VERSION});
-const DEFAULT_SETTINGS={musicVol:100,micVol:100,echoVol:100,sfxVol:100,mv:true,scoring:true,latency:150,micSource:'auto',monitorHostMic:false,hostAEC:false,duet:false,vc:'none',idleBgm:'none',idleVol:50,timeEnd:0};
+const DEFAULT_SETTINGS={musicVol:100,micVol:100,echoVol:100,sfxVol:100,mv:true,scoring:true,latency:150,micSource:'auto',monitorHostMic:false,hostAEC:false,duet:false,vc:'none',idleBgm:'none',idleVol:50,timeEnd:0,idleBgmUrl:'',idleBgmName:''};
 const NM=m=>['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'][((Math.round(m)%12)+12)%12]+(Math.floor(Math.round(m)/12)-1);
 const songRange=sg=>{const ns=(sg&&sg.pitch||[]).map(x=>x.m).filter(x=>x>0);return ns.length>3?[Math.min(...ns),Math.max(...ns)]:null};
 function recSongs(ur,skip,n){if(!ur)return[];const w=ur[1]-ur[0],c=(ur[0]+ur[1])/2,out=[];
@@ -2140,11 +2140,11 @@ const Host={
   async bgmSync(){
     try{const st=this.settings,no=st.idleBgm,idle=!this.S&&!$('#hIdle').classList.contains('hidden');
       if(!idle||!no||no==='none'||!this.started){if(!idle||!no||no==='none')this.bgmStop();else if(this.bgmEl)this.bgmEl.volume=clamp((st.idleVol??50)/100,0,1);return}
-      const song=SONGS[no];if(!song){this.bgmStop();return}
-      if(this.bgmKey===no&&this.bgmEl){this.bgmEl.volume=clamp((st.idleVol??50)/100,0,1);if(this.bgmEl.paused)this.bgmEl.play().catch(()=>{});return}
+      const song=no==='file'?{audio:{type:'file',url:st.idleBgmUrl}}:SONGS[no];if(!song||no==='file'&&!st.idleBgmUrl){this.bgmStop();return}
+      if(this.bgmKey===no+(no==='file'?st.idleBgmUrl:'')&&this.bgmEl){this.bgmEl.volume=clamp((st.idleVol??50)/100,0,1);if(this.bgmEl.paused)this.bgmEl.play().catch(()=>{});return}
       const a=song.audio||{},raw=a.type==='file'?a.url:(song.mvUrl&&song.mvKind!=='img'?song.mvUrl:'');if(!raw){this.bgmStop();return}
-      this.bgmStop();this.bgmKey=no;const url=await resolveFile(raw);
-      if(this.bgmKey!==no||this.S)return;
+      this.bgmStop();const key=no+(no==='file'?st.idleBgmUrl:'');this.bgmKey=key;const url=await resolveFile(raw);
+      if(this.bgmKey!==key||this.S)return;
       const el=new Audio(url);el.loop=true;el.volume=clamp((st.idleVol??50)/100,0,1);this.bgmEl=el;el.play().catch(()=>{})}
     catch(e){console.warn('bgm',e)}},
   userRange(){const ms=(this.frames||[]).map(f=>f.m).filter(m=>m!=null).sort((a,b)=>a-b);return ms.length>8?[ms[Math.floor(ms.length*.04)],ms[Math.floor(ms.length*.96)]]:null},
@@ -2517,7 +2517,7 @@ const Remote={tab:'home',smode:'title',fa:null,num:'',R:{},q:'',reg:null,
       <div class="mini">OFF推奨。ONにするとiPadなどで、歌うとオケの音が小さくなります（ONだと本体マイクにオケが回り込みにくくなります）。</div>
       <div class="sw"><span>ふたりで歌う（マイクが2つあるとき）</span><input type="checkbox" data-set="duet" ${st.duet?'checked':''}></div>
       <div class="mini">ONにすると、マイク端末2台、またはマイク端末1台＋本体マイクで2人分を別々に採点します（1P=ピンク、2P=水色）。</div>
-      <div class="sl"><label><span>待機画面のBGM（ファイル／MV音源の曲）</span></label><select data-sel="idleBgm"><option value="none">なし</option>${Object.values(SONGS).filter(x=>x.audio&&x.audio.type==='file'||x.mvUrl&&x.mvKind!=='img').map(x=>`<option value="${x.no}" ${st.idleBgm===x.no?'selected':''}>${esc(x.title)}</option>`).join('')}</select></div>${sl('idleVol','待機BGMの音量',100)}
+      <div class="sl"><label><span>待機画面のBGM（ファイル／MV音源の曲）</span></label><select data-sel="idleBgm"><option value="none">なし</option>${st.idleBgmUrl?`<option value="file" ${st.idleBgm==='file'?'selected':''}>選んだファイル：${esc(st.idleBgmName||'')}</option>`:''}${Object.values(SONGS).filter(x=>x.audio&&x.audio.type==='file'||x.mvUrl&&x.mvKind!=='img').map(x=>`<option value="${x.no}" ${st.idleBgm===x.no?'selected':''}>${esc(x.title)}</option>`).join('')}</select></div><div class="row" style="margin:6px 0"><label class="btn sm" style="cursor:pointer">ファイルから選ぶ<input type="file" id="bgmUp" accept="audio/*,video/*" class="hidden"></label><span class="mini" id="bgmProg">${st.idleBgmName?esc(st.idleBgmName):'音楽ファイル（30MBまで）'}</span></div>${sl('idleVol','待機BGMの音量',100)}
       <div class="sl"><label><span>ボイチェン</span></label><select data-sel="vc">${VC_LIST.map(x=>`<option value="${x[0]}" ${st.vc===x[0]?'selected':''}>${x[1]}</option>`).join('')}</select></div>
       <div class="sw"><span>本体マイクをスピーカーから出す</span><input type="checkbox" data-set="monitorHostMic" ${st.monitorHostMic?'checked':''}></div>
       <div class="mini">本体マイクの声をテレビから出すとハウリングしやすいので初期はOFF（採点は動きます）。</div></div>
@@ -2609,11 +2609,16 @@ const Remote={tab:'home',smode:'title',fa:null,num:'',R:{},q:'',reg:null,
       if(t.dataset.sel)this.set(t.dataset.sel,t.value);
       if(t.id==='r_atype'||t.id==='r_mvtype'||t.id==='r_mvaudio'){this.readForm();this.render()}
       if((t.id==='r_sbs'||t.id==='r_sbe')&&t.value){$(t.id==='r_sbs'?'#r_sbst':'#r_sbet').value=tsFmt(+t.value)}
+      if(t.id==='bgmUp'&&t.files[0]){this.bgmUpload(t.files[0]);return}
       if(t.id==='r_upl'&&t.files[0]){this.upload(t.files[0],'r_aurl','r_prog')}
       if(t.id==='r_mvupl'&&t.files[0]){this.reg.mvKind=t.files[0].type.startsWith('image/')?'img':'video';this.upload(t.files[0],'r_mvurl','r_mvprog')}
       if(t.id==='r_vocal'&&t.files[0]){this.genPitch(t.files[0])}
       if(t.id==='bkf'&&t.files[0]){this.restore(t.files[0]);t.value=''}};
   },
+  async bgmUpload(f){const p=$('#bgmProg');try{p.textContent='アップロード中…';
+      const url=await this.backend.upload(f,f.name,v=>{p.textContent='アップロード中… '+Math.round(v*100)+'%'});
+      this.room.patch({settings:{idleBgmUrl:url,idleBgmName:f.name,idleBgm:'file'}});p.textContent='設定しました：'+f.name}
+    catch(e){p.textContent='失敗: '+e.message}},
   async upload(f,target,prog){const p=$('#'+prog);try{p.textContent='アップロード中…';const url=await this.backend.upload(f,f.name,v=>{const t0=p._t0||(p._t0=Date.now()),el=(Date.now()-t0)/1000,sp=f.size*v/1048576/Math.max(el,0.5);p.textContent='アップロード中 '+Math.round(v*100)+'%（'+sp.toFixed(1)+'MB/秒'+(v>0.05&&v<1?'・あと約'+Math.ceil(el*(1-v)/v)+'秒':'')+'）';if(v>=1)p._t0=0});
       $('#'+target).value=url;p.textContent='完了'+(this.backend.kind==='local'?'（ローカルモードでは再読込すると無効になります）':'')}catch(e){p.textContent='失敗: '+e.message+'（URLを直接入力することもできます）'}},
   async saveReg(){
