@@ -163,6 +163,7 @@ body.host #verTag{display:block}
 #hScore2 b{font-size:4.4vh;color:#fff;margin-left:1vw;font-variant-numeric:tabular-nums}
 body.duet #hScore2{display:block}body.duet #hScore #scL{color:#ff7ab8}
 body.watch #hScore2,body.noscore #hScore2{display:none!important}
+#offChip{position:absolute;right:3vw;top:51vh;z-index:3;font-size:2.2vh;font-weight:800;color:#ffd23f;text-shadow:0 .3vh .6vh #000}
 #vcBtn{position:absolute;top:1vh;right:21vw;z-index:8;font-size:2vh;font-weight:800;padding:.8vh 1.6vh;border-radius:2vh;border:.2vh solid rgba(255,255,255,.5);background:rgba(20,30,60,.75);color:#fff}
 #vcBtn.on{background:#d3202a;border-color:#fff}
 #hRes.duet{zoom:.74}
@@ -283,6 +284,7 @@ body.watch #hLyr{top:60vh}
   <div id="hScore"><span id="scL">SCORE</span><b id="scV">0.00</b></div>
   <div id="hScore2">2P<b id="scV2">0.00</b></div>
   <button id="vcBtn">ボイチェン</button>
+  <div id="offChip"></div>
   <div id="hTelop"></div>
   <div id="hTech"><span>しゃくり<b id="tkS">0</b></span><span>ビブラート<b id="tkV">0</b></span></div>
   <div id="hLyr"><div id="dots" class="hidden"><i></i><i></i><i></i></div>
@@ -1168,7 +1170,7 @@ function toggleFS(){const d=document,e=d.documentElement,on=d.fullscreenElement|
     else{const f=e.requestFullscreen||e.webkitRequestFullscreen;if(!f)throw 0;const r=f.call(e);r&&r.catch&&r.catch(()=>alert(msg))}}
   catch(x){alert(msg)}}
 ['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,()=>document.body.classList.toggle('isfs',!!(document.fullscreenElement||document.webkitFullscreenElement))));
-const VERSION='3.2.1',VERSION_DATE='2026-12-23';
+const VERSION='3.2.2',VERSION_DATE='2026-12-23';
 document.addEventListener('DOMContentLoaded',()=>{const v=document.getElementById('verTag');if(v)v.textContent='Karaoke v'+VERSION});
 const DEFAULT_SETTINGS={musicVol:100,micVol:100,echoVol:100,sfxVol:100,mv:true,scoring:true,latency:150,micSource:'auto',monitorHostMic:false,hostAEC:false,duet:false,vc:'none'};
 const VC_LIST=[['none','なし'],['hi','高い声'],['kids','こども'],['helium','ヘリウム'],['lo','低い声'],['oyaji','おじさん'],['demon','魔王'],['robot','ロボット'],['alien','宇宙人'],['harm','ハモり上'],['harml','ハモり下'],['chorus','合唱'],['yama','やまびこ'],['hall','ホール'],['trem','ふるえ'],['vib','ビブラート'],['radio','ラジオ'],['tel','電話'],['mega','メガホン']];
@@ -1902,7 +1904,7 @@ const Host={
     else if(c.type==='lyrtap'&&this.S&&!this.S.loading){
       const S=this.S,first=S.lines.length?S.lines[0].t:null;
       const tap=this.player.time()-(Date.now()-c.t)/1000-0.15;   // 通信遅れ・押すまでの反応遅れを補正
-      let off=null;if(first!=null&&tap>first-10&&tap<first+30)off=Math.round((tap-first)*10)/10;
+      let off=null;if(first!=null&&tap>0&&tap<(this.player.dur()||600))off=Math.round((tap-first)*10)/10;
       if(off!=null){S.liveOff=off;this.backend.patchSong(S.song.no,{lrcOffset:off}).catch(e=>console.warn(e))}
       this.room.patch({ack:{id:c.id,off}})}
     else if(c.type==='skipintro'&&this.S&&!this.S.loading){   // 前奏・間奏スキップ（歌い出しの5秒前へ）
@@ -2116,7 +2118,7 @@ const Host={
     const loop=()=>{requestAnimationFrame(loop);const S=this.S;if(!S)return;
       const t=this.player.time()||0,off=this.curOff(S),du=this.player.dur()||0;
       $('#hProg i').style.width=(du?Math.min(100,t/du*100):0)+'%';
-      this.drawLyrics(S,t-off);this.drawPitch(S,t)};
+      this.drawLyrics(S,t-off);this.drawPitch(S,t);const oc=$('#offChip'),ov='歌詞ズレ '+(off>0?'+':'')+off.toFixed(1)+'秒';if(oc.textContent!==ov)oc.textContent=ov};
     loop();
   },
   drawLyrics(S,t){
@@ -2390,7 +2392,7 @@ const Remote={tab:'home',smode:'title',fa:null,num:'',R:{},q:'',reg:null,
   t_ctrl(){const n=this.R.now||{},st=this.st();
     const no=n.no,off=no&&SONGS[no]?(SONGS[no].lrcOffset||0):0;
     return `<div class="card"><h3>歌詞のタイミング調整（演奏中の曲）</h3><div style="text-align:center;font-size:26px;font-weight:900;color:#d3202a" id="offV">${off>0?'+':''}${off.toFixed(1)}秒</div>
-      <div class="row" style="flex-wrap:wrap;justify-content:center;margin-top:8px">${[-1,-0.5,-0.1,0.1,0.5,1].map(d=>`<button class="btn sm" data-act="off" data-d="${d}">${d>0?'+':''}${d}</button>`).join('')}<button class="btn sm gray" data-act="off" data-d="0">リセット</button></div>
+      <div class="row" style="flex-wrap:wrap;justify-content:center;margin-top:8px">${[-10,-5,-1,-0.5,-0.1,0.1,0.5,1,5,10].map(d=>`<button class="btn sm" data-act="off" data-d="${d}">${d>0?'+':''}${d}</button>`).join('')}<button class="btn sm gray" data-act="off" data-d="0">リセット</button></div>
       <div class="mini" style="margin-top:6px">歌詞が音より早い → ＋ ／ 遅い → −。曲ごとに保存されます。</div>
       <div class="mini" style="margin-top:6px"><b>自動で測る:</b> 演奏中、<b>実際に歌い出しの声が聞こえた瞬間</b>に、下の赤い「歌い出し!」ボタンを押すと、ズレを自動で設定します（歌い出し付近で押してください）。</div></div>`+this.t_set0()+`<div class="card"><div class="sw"><span>MV（背景に動画）</span><input type="checkbox" data-set="mv" ${st.mv?'checked':''}></div>
       <div class="sw"><span>採点</span><input type="checkbox" data-set="scoring" ${st.scoring?'checked':''}></div></div>
