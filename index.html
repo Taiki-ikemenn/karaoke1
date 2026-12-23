@@ -267,6 +267,43 @@ body.watch #hLyr{top:60vh}
 #micdev .center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:20px;text-align:center}
 #micBtn{width:46vmin;height:46vmin;border-radius:50%;border:0;font-size:6vmin;font-weight:900;background:linear-gradient(#3a4a7a,#1a2450)}
 #micBtn.on{background:linear-gradient(#ff7a9d,#d62a63);box-shadow:0 0 6vmin rgba(255,61,127,.7)}
+
+/* JOYSOUND風 待機/採点 */
+#hIdle{flex-direction:row;flex-wrap:wrap;align-content:center;justify-content:space-around;background:linear-gradient(160deg,#06134a 0%,#0d2f9c 45%,#050c36 100%)}
+#hIdle::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(115deg,rgba(255,255,255,.035) 0 2vh,transparent 2vh 5vh);pointer-events:none}
+#hIdle .il{text-align:left;position:relative}
+#hIdle .ir{position:relative;border:.4vh solid #e8b93a;border-radius:2vh;background:rgba(2,8,40,.6);padding:3vh 4vh;box-shadow:0 0 4vh rgba(232,185,58,.3)}
+#hDate{font-size:3.2vh;color:#ffd978;letter-spacing:.15em}
+#hClock{position:static;font-size:15vh;font-weight:900;color:#fff;line-height:1;font-variant-numeric:tabular-nums;text-shadow:0 0 3vh #4aa8ff}
+#hIdle h1{font-size:8vh;margin-top:2vh;background:linear-gradient(#fff3c4,#e8b93a);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 0 1.5vh rgba(232,185,58,.6))}
+#hIdle .sub{margin:1vh 0 0;font-size:3vh}
+#idleNow{margin-top:2vh;font-size:2.4vh;color:#9fc3ff}
+#hIdle .codebox{background:none;border:0;padding:0}
+#hIdle .codebox b{font-size:12vh}
+#idleDemo{position:relative;width:100%;margin:2vh 0 0;text-align:center;min-height:16vh}
+#hRes{background:linear-gradient(160deg,#06134a 0%,#0d2f9c 50%,#050c36 100%);justify-content:flex-start;padding:2vh 3vw;box-sizing:border-box;text-align:left;align-items:stretch}
+.rtop{display:flex;justify-content:space-between;align-items:flex-start;width:100%}
+.rsong b{display:block;font-size:3.6vh;background:rgba(0,0,0,.45);border-left:.8vh solid #e8b93a;padding:.6vh 2vh;color:#fff}
+.rsong small{display:block;font-size:2.4vh;background:rgba(0,0,0,.3);padding:.4vh 2vh;color:#cfe4ff;margin-top:.4vh}
+.rdate{font-size:2.4vh;color:#cfe4ff;text-align:right;line-height:1.5}
+.rmain{display:flex;justify-content:space-between;align-items:center;flex:1;min-height:0;margin-top:1vh}
+.rleft{width:30vw}.rright{width:24vw;text-align:center}
+.rh{font-size:2.2vh;color:#ffd978;letter-spacing:.2em;border-bottom:.2vh solid #e8b93a;margin-bottom:1vh;padding-bottom:.4vh}
+#hRes .rcenter{text-align:center}
+.ring{width:35vh;height:35vh;border-radius:50%;border:1.2vh solid #e8b93a;background:radial-gradient(circle,#13338f 0%,#050c36 75%);box-shadow:0 0 5vh rgba(232,185,58,.5),inset 0 0 4vh rgba(74,168,255,.4);display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ring>small{font-size:2.6vh;color:#ffd978;letter-spacing:.3em}
+#hRes .big{font-size:10vh}#hRes .big small{font-size:5vh}
+#hRes .rank{font-size:4.4vh;margin-top:.6vh}
+#bars{width:auto;font-size:2.6vh}
+#bars div{margin:1.2vh 0;gap:1vw}
+#bars span{width:8vw}#bars b{width:11vw;font-size:2.4vh;color:#ffe9a8}
+#hRes .cmt{background:rgba(0,0,0,.45);border:.2vh solid #e8b93a;border-radius:1vh;padding:1.2vh 2vw;text-align:center;font-size:3vh;margin:1vh 0}
+#hRes .rrange{background:rgba(0,0,0,.35);border-radius:1vh;padding:1vh 1.5vw}
+#rangeCv{width:100%;height:11vh;display:block}
+#rangeTx{font-size:2.2vh;color:#cfe4ff;margin-top:.4vh}
+#resBonus{margin-top:1vh;font-size:2.4vh;color:#ffe9a8}
+#radar{width:22vh;height:22vh}
+#hRes.duet{zoom:.74}
 </style>
 </head>
 <body>
@@ -296,23 +333,23 @@ body.watch #hLyr{top:60vh}
     <div id="hInd"><span id="iMic">MIC</span><span id="iEcho">ECHO</span><span id="iMv">MV</span><span id="iSc">採点</span></div>
   </div>
   <div id="hIdle">
-    <div id="hClock"></div>
-    <h1>KARAOKE</h1>
-    <div class="sub">スマホで曲を予約してね</div>
-    <div class="codebox">接続番号<b id="idleCode">----</b></div>
-    <div class="url" id="idleUrl"></div>
-    <div class="q" id="idleQ"></div>
+    <div class="il"><div id="hDate"></div><div id="hClock"></div><h1>KARAOKE</h1><div class="sub">スマホで曲を予約してね</div><div id="idleNow"></div></div>
+    <div class="ir"><div class="codebox">接続番号<b id="idleCode">----</b></div>
+      <div class="url" id="idleUrl"></div><div class="q" id="idleQ"></div></div>
     <div id="idleDemo"></div>
     <button id="hGear">接続番号を変更</button>
   </div>
   <div id="hRes" class="hidden">
-    <div class="who" id="resWho"></div>
-    <div class="big" id="resNum">0<small>.00点</small></div>
-    <div class="rank" id="resRank"></div>
+    <div class="rtop"><div class="rsong"><b id="resWho"></b><small id="resArt"></small></div><div class="rdate" id="resDate"></div></div>
+    <div class="rmain">
+      <div class="rleft"><div class="rh">項目別得点</div><div id="bars"></div></div>
+      <div class="rcenter"><div class="ring"><small>総合得点</small><div class="big" id="resNum">0<small>.000点</small></div></div><div class="rank" id="resRank"></div></div>
+      <div class="rright"><canvas id="radar" width="400" height="400"></canvas><div id="resBonus"></div></div>
+    </div>
     <div class="cmt" id="resCmt"></div>
-    <div id="resDuet"></div><div id="resExtra"></div><canvas id="confetti"></canvas>
-    <div class="row"><canvas id="radar" width="400" height="400"></canvas>
-      <div id="bars"></div></div>
+    <div id="resDuet"></div>
+    <div class="rrange"><div class="rh">あなたの声域</div><canvas id="rangeCv" width="1200" height="110"></canvas><div id="rangeTx"></div></div>
+    <div id="resExtra"></div><canvas id="confetti"></canvas>
   </div>
   <div id="hLoad" class="hidden"><div class="spin"></div><div class="lt" id="loadTitle"></div><div class="ls" id="loadMsg">読み込み中…</div></div>
   <div id="startOv">
@@ -1171,9 +1208,9 @@ function toggleFS(){const d=document,e=d.documentElement,on=d.fullscreenElement|
     else{const f=e.requestFullscreen||e.webkitRequestFullscreen;if(!f)throw 0;const r=f.call(e);r&&r.catch&&r.catch(()=>alert(msg))}}
   catch(x){alert(msg)}}
 ['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,()=>document.body.classList.toggle('isfs',!!(document.fullscreenElement||document.webkitFullscreenElement))));
-const VERSION='3.3.0',VERSION_DATE='2026-12-23';
+const VERSION='3.4.0',VERSION_DATE='2026-12-24';
 document.addEventListener('DOMContentLoaded',()=>{const v=document.getElementById('verTag');if(v)v.textContent='Karaoke v'+VERSION});
-const DEFAULT_SETTINGS={musicVol:100,micVol:100,echoVol:100,sfxVol:100,mv:true,scoring:true,latency:150,micSource:'auto',monitorHostMic:false,hostAEC:false,duet:false,vc:'none'};
+const DEFAULT_SETTINGS={musicVol:100,micVol:100,echoVol:100,sfxVol:100,mv:true,scoring:true,latency:150,micSource:'auto',monitorHostMic:false,hostAEC:false,duet:false,vc:'none',idleBgm:'none',idleVol:50};
 const VC_LIST=[['none','なし'],['hi','高い声'],['kids','こども'],['helium','ヘリウム'],['lo','低い声'],['oyaji','おじさん'],['demon','魔王'],['robot','ロボット'],['alien','宇宙人'],['harm','ハモり上'],['harml','ハモり下'],['chorus','合唱'],['yama','やまびこ'],['hall','ホール'],['trem','ふるえ'],['vib','ビブラート'],['radio','ラジオ'],['tel','電話'],['mega','メガホン']];
 
 function detectRole(){
@@ -1837,7 +1874,7 @@ const Host={
     this.room.cleanup&&this.room.cleanup();
     this.room.patch({hostSeen:Date.now()});
     setInterval(()=>this.room.patch({hostSeen:Date.now()}),5000);
-    setInterval(()=>$('#hClock').textContent=new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'}),1000);
+    {const clk=()=>{const d=new Date();$('#hClock').textContent=d.toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});$('#hDate').textContent=d.toLocaleDateString('ja-JP',{year:'numeric',month:'long',day:'numeric',weekday:'short'})};clk();setInterval(clk,1000)}
     $('#hGear').onclick=()=>this.changeCode();
     $('#startBtn').onclick=()=>this.start();
     this.room.sigOn(m=>this.onSig(m));
@@ -1862,7 +1899,7 @@ const Host={
     d.queue=nq(d.queue);this.R=d;
     const st=dm({...DEFAULT_SETTINGS},d.settings||{});
     const micChanged=st.micSource!==this.settings.micSource,aecChanged=st.hostAEC!==this.settings.hostAEC;
-    this.settings=st;
+    this.settings=st;if(this.started)this.bgmSync();
     if(aecChanged&&this.hostStream){this.hostStream.getTracks().forEach(t=>t.stop());this.hostStream=null;if(this.started)this.useHostMic()}
     const duetChanged=!!st.duet!==!!this.duetPrev;this.duetPrev=st.duet;
     if(this.started){this.engine.apply(st);this.player.setVol(st);this.engine.setVC(st.vc);if(micChanged||duetChanged)this.pickMic()}
@@ -1948,6 +1985,7 @@ const Host={
   },
   toast(t){const el=$('#idleQ');el.textContent=t;el.style.color='#ff9db6'},
   async begin(e){
+    this.bgmStop();
     let song=SONGS[e.no];if(!song)throw new Error('曲 '+e.no+' が見つかりません');
     const watch=!!e.watch;   // 見るだけ: MVがあれば強制でMVの音声、採点なし
     if(watch&&(song.mvUrl||song.mvId)&&song.mvKind!=='img')song={...song,mvAudio:'mv'};
@@ -2005,7 +2043,7 @@ const Host={
     this.room.patch({now:{status:extra&&extra.status||(S?(S.paused?'paused':'playing'):'idle'),no:S?S.song.no:'',title:S?S.song.title:'',artist:S?S.song.artist||'':'',
       pos:S?+this.player.time().toFixed(1):0,dur:S?+(this.player.dur()||0).toFixed(1):0,score:extra&&extra.score||null,key:S?S.key:0,tempo:S?S.tempo:1,t:Date.now()}});
   },
-  showIdle(){document.body.classList.remove('watch');this.startIdleDemo();$('#hIdle').classList.remove('hidden');$('#hLoad').classList.add('hidden');$('#hRes').classList.add('hidden');$('#mvWrap').className='off';
+  showIdle(){document.body.classList.remove('watch');setTimeout(()=>this.bgmSync(),300);this.startIdleDemo();$('#hIdle').classList.remove('hidden');$('#hLoad').classList.add('hidden');$('#hRes').classList.add('hidden');$('#mvWrap').className='off';
     $('#hNo').textContent='No.------';$('#hTitle').textContent='---';$('#hArtist').textContent='';
     $('#ly0').innerHTML=$('#ly1').innerHTML='';$('#dots').classList.add('hidden');
     $('#idleQ').style.color='';$('#hMeter i').style.width='0';this.publish({status:'idle'})},
@@ -2055,23 +2093,24 @@ const Host={
     $('#mvWrap').className='off';
     const rs=$('#hRes');rs.classList.remove('hidden');
     rs.classList.toggle('duet',!!duet);
-    $('#resWho').textContent=S.song.title+(S.entry.by?'　'+S.entry.by:'')+(duet?'　【1P】':'');$('#resDuet').innerHTML='';
+    $('#resWho').textContent=S.song.title+(duet?'　【1P】':'');$('#resArt').textContent=(S.song.artist||'')+(S.entry.by?'　'+S.entry.by+' さん':'　ゲストさん');$('#resDate').innerHTML=new Date().toLocaleDateString('ja-JP')+'<br>'+(S.sabi?'サビカラ':'通常採点');$('#resDuet').innerHTML='';$('#resBonus').textContent='';$('#rangeTx').textContent='';
     $('#resRank').textContent='';$('#resCmt').textContent='';$('#bars').innerHTML='';
     const eng=this.engine;eng.ctx.resume();eng.drumroll(2.3);
     const num=$('#resNum');const t0=performance.now();
     this.drawRadar([0,0,0,0]);
     await new Promise(res=>{const f=()=>{const p=(performance.now()-t0)/2300;
-      if(p<1){num.innerHTML=(Math.random()*100).toFixed(2).replace('.','<small>.')+'点</small>';requestAnimationFrame(f)}else res()};f()});
-    const tot=Math.round(r.total*100)/100,[ip,fp]=tot.toFixed(2).split('.');
+      if(p<1){num.innerHTML=(Math.random()*100).toFixed(3).replace('.','<small>.')+'点</small>';requestAnimationFrame(f)}else res()};f()});
+    const tot=Math.round(r.total*100)/100,[ip,fp]=r.total.toFixed(3).split('.');
     num.innerHTML=ip+'<small>.'+fp+'点</small>';
     const rk=tot>=95?['SSS','神すぎる！']:tot>=90?['S','プロ級です！']:tot>=85?['A+','とても上手！']:tot>=80?['A','お見事！']:
       tot>=70?['B','いい感じ！']:tot>=60?['C','もうひといき！']:['D','また歌おう！'];
     $('#resRank').textContent='RANK '+rk[0];$('#resCmt').textContent=rk[1];
     eng.fanfare(tot>=85);
-    const items=[['音程',r.pitch],['リズム',r.rhythm],['安定性',r.stability],['表現力',r.expr]];
-    $('#bars').innerHTML=(r.hasNotes?'':'<div style="font-size:2.2vh;color:#ffd23f">※音程データなしの曲（音程は採点外）</div>')+
-      items.map(x=>`<div><span>${x[0]}</span><em><i></i></em><b>${Math.round(x[1])}</b></div>`).join('');
-    requestAnimationFrame(()=>[...document.querySelectorAll('#bars em i')].forEach((el,i)=>el.style.width=clamp(items[i][1],0,100)+'%'));
+    const items=[['音程',r.pitch],['リズム',r.rhythm],['安定性',r.stability],['表現力',r.expr]],mx=[['音程',40,r.pitch],['安定感',30,r.stability],['抑揚',15,r.expr],['リズム',10,r.rhythm],['テクニック',5,Math.min(100,r.expr*1.05)]];
+    $('#bars').innerHTML=(r.hasNotes?'':'<div style="font-size:2vh;color:#ffd23f">※音程データなしの曲（音程は採点外）</div>')+
+      mx.map(x=>`<div><span>${x[0]}</span><em><i></i></em><b>${(x[1]*clamp(x[2],0,100)/100).toFixed(2)}/${x[1]}</b></div>`).join('');
+    requestAnimationFrame(()=>[...document.querySelectorAll('#bars em i')].forEach((el,i)=>el.style.width=clamp(mx[i][2],0,100)+'%'));
+    $('#resBonus').innerHTML='RANK <b>'+rk[0]+'</b>';this.drawRange(S);
     this.drawRadar(items.map(x=>x[1]/100));
     const rkOf=t=>t>=95?'SSS':t>=90?'S':t>=85?'A+':t>=80?'A':t>=70?'B':t>=60?'C':'D';
     if(duet){const t2=Math.round(duet.r2.total*100)/100,k2=rkOf(t2),d=duet.e1-duet.e2;
@@ -2083,6 +2122,30 @@ const Host={
     this.resTimer=setTimeout(()=>this.afterResult(),14000);
   },
   afterResult(){clearTimeout(this.resTimer);this.resTimer=null;this.showIdle();this.maybeStartNext()},
+  bgmStop(){const a=this.bgmEl;if(a){try{a.pause()}catch(e){}a.src='';this.bgmEl=null;this.bgmKey=''}},
+  async bgmSync(){
+    try{const st=this.settings,no=st.idleBgm,idle=!this.S&&!$('#hIdle').classList.contains('hidden');
+      if(!idle||!no||no==='none'||!this.started){if(!idle||!no||no==='none')this.bgmStop();else if(this.bgmEl)this.bgmEl.volume=clamp((st.idleVol??50)/100,0,1);return}
+      const song=SONGS[no];if(!song){this.bgmStop();return}
+      if(this.bgmKey===no&&this.bgmEl){this.bgmEl.volume=clamp((st.idleVol??50)/100,0,1);if(this.bgmEl.paused)this.bgmEl.play().catch(()=>{});return}
+      const a=song.audio||{},raw=a.type==='file'?a.url:(song.mvUrl&&song.mvKind!=='img'?song.mvUrl:'');if(!raw){this.bgmStop();return}
+      this.bgmStop();this.bgmKey=no;const url=await resolveFile(raw);
+      if(this.bgmKey!==no||this.S)return;
+      const el=new Audio(url);el.loop=true;el.volume=clamp((st.idleVol??50)/100,0,1);this.bgmEl=el;el.play().catch(()=>{})}
+    catch(e){console.warn('bgm',e)}},
+  drawRange(S){
+    const cv=$('#rangeCv');if(!cv)return;const g=cv.getContext('2d'),W=cv.width,H=cv.height,lo0=36,hi0=84,n=hi0-lo0+1,kw=W/n;
+    const ns=(S.notes||[]).map(x=>x.m),ms=(this.frames||[]).map(f=>f.m).filter(m=>m!=null).sort((a,b)=>a-b);
+    const sr=ns.length?[Math.min(...ns),Math.max(...ns)]:null,ur=ms.length>8?[ms[Math.floor(ms.length*.04)],ms[Math.floor(ms.length*.96)]]:null;
+    g.clearRect(0,0,W,H);const blk=m=>[1,3,6,8,10].includes(((m%12)+12)%12);
+    for(let m=lo0;m<=hi0;m++){const x=(m-lo0)*kw;if(!blk(m)){g.fillStyle='#f4f6ff';g.fillRect(x+1,H*.38,kw-2,H*.62)}}
+    for(let m=lo0;m<=hi0;m++){const x=(m-lo0)*kw;if(blk(m)){g.fillStyle='#10163a';g.fillRect(x+kw*.1,H*.38,kw*.8,H*.38)}}
+    const bar=(r,y,c)=>{if(!r)return;const a=(Math.max(r[0],lo0)-lo0)*kw,b=(Math.min(r[1],hi0)-lo0+1)*kw;g.fillStyle=c;g.fillRect(a,y,Math.max(4,b-a),H*.14);};
+    bar(sr,H*.04,'#ffd23f');bar(ur,H*.21,'#27d3ff');
+    g.fillStyle='#fff';g.font='bold 18px sans-serif';g.textAlign='left';
+    const nm=m=>['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'][((Math.round(m)%12)+12)%12]+(Math.floor(Math.round(m)/12)-1);
+    $('#rangeTx').innerHTML='<span style="color:#ffd23f">■ 曲の音域 '+(sr?nm(sr[0])+'〜'+nm(sr[1]):'データなし')+'</span>　<span style="color:#27d3ff">■ あなたの声域 '+(ur?nm(ur[0])+'〜'+nm(ur[1]):'測定できず')+'</span>';
+  },
   drawRadar(v){
     const cv=$('#radar'),g=cv.getContext('2d'),W=cv.width,c=W/2,R=W*0.27;g.clearRect(0,0,W,W);
     g.strokeStyle='#5c88ee';g.fillStyle='#cfe4ff';g.font='bold 24px sans-serif';g.textAlign='center';g.textBaseline='middle';
@@ -2426,6 +2489,7 @@ const Remote={tab:'home',smode:'title',fa:null,num:'',R:{},q:'',reg:null,
       <div class="mini">OFF推奨。ONにするとiPadなどで、歌うとオケの音が小さくなります（ONだと本体マイクにオケが回り込みにくくなります）。</div>
       <div class="sw"><span>ふたりで歌う（マイクが2つあるとき）</span><input type="checkbox" data-set="duet" ${st.duet?'checked':''}></div>
       <div class="mini">ONにすると、マイク端末2台、またはマイク端末1台＋本体マイクで2人分を別々に採点します（1P=ピンク、2P=水色）。</div>
+      <div class="sl"><label><span>待機画面のBGM（ファイル／MV音源の曲）</span></label><select data-sel="idleBgm"><option value="none">なし</option>${Object.values(SONGS).filter(x=>x.audio&&x.audio.type==='file'||x.mvUrl&&x.mvKind!=='img').map(x=>`<option value="${x.no}" ${st.idleBgm===x.no?'selected':''}>${esc(x.title)}</option>`).join('')}</select></div>${sl('idleVol','待機BGMの音量',100)}
       <div class="sl"><label><span>ボイチェン</span></label><select data-sel="vc">${VC_LIST.map(x=>`<option value="${x[0]}" ${st.vc===x[0]?'selected':''}>${x[1]}</option>`).join('')}</select></div>
       <div class="sw"><span>本体マイクをスピーカーから出す</span><input type="checkbox" data-set="monitorHostMic" ${st.monitorHostMic?'checked':''}></div>
       <div class="mini">本体マイクの声をテレビから出すとハウリングしやすいので初期はOFF（採点は動きます）。</div></div>
