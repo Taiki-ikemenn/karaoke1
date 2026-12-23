@@ -284,7 +284,7 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const clean=o=>JSON.parse(JSON.stringify(o));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const VERSION='1.3.0',VERSION_DATE='2026-12-23';
+const VERSION='1.3.1',VERSION_DATE='2026-12-23';
 document.addEventListener('DOMContentLoaded',()=>{const v=document.getElementById('verTag');if(v)v.textContent='Karaoke v'+VERSION});
 const DEFAULT_SETTINGS={musicVol:100,micVol:100,echoVol:100,sfxVol:100,mv:true,scoring:true,latency:150,micSource:'auto',monitorHostMic:false};
 
@@ -527,10 +527,12 @@ class FireBackend{
     if(file.size>MAX)throw new Error('ファイルが大きすぎます（'+Math.round(file.size/1048576)+'MB。上限30MB）。短くするか圧縮してください');
     const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6),n=Math.ceil(file.size/CH),ref=this.db.collection('karaoke_files').doc(id);
     await ref.set({name,type:file.type||'',size:file.size,n,t:Date.now()});
-    for(let i=0;i<n;i++){
+    let next=0,done=0;   // 6本並列でアップロード
+    const worker=async()=>{while(next<n){const i=next++;
       const u8=new Uint8Array(await file.slice(i*CH,(i+1)*CH).arrayBuffer());
       await ref.collection('chunks').doc(String(i).padStart(4,'0')).set({i,d:firebase.firestore.Blob.fromUint8Array(u8)});
-      onProg&&onProg((i+1)/n)}
+      onProg&&onProg(++done/n)}};
+    await Promise.all(Array.from({length:Math.min(6,n)},worker));
     return 'fs:'+id;
   }
   async fetchFile(id){
