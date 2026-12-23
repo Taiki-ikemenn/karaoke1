@@ -13,6 +13,10 @@
 - 接続番号は本体の「接続番号を変更」で変更でき、各端末に保存されます。
 - `404.html` が、GitHub Pages で 404 になる `…/!` を `index.html#!` に転送します。
 
+## Firebase（たいアカウント tai-account を使用）
+
+`index.html` 冒頭の `FIREBASE_CONFIG` に tai-account の設定を入れてあります。データは `karaoke_rooms` / `karaoke_songs` に保存され、他のアプリのデータとは混ざりません。下のルールは、**今のルールを消さずに追加**してください。
+
 ## Firebase の準備（予約・マイク接続・曲共有）
 
 1. Firebase でプロジェクトを作り、Firestore を有効化（Storage は音源アップロードを使う場合）。
