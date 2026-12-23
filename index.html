@@ -1170,7 +1170,7 @@ function toggleFS(){const d=document,e=d.documentElement,on=d.fullscreenElement|
     else{const f=e.requestFullscreen||e.webkitRequestFullscreen;if(!f)throw 0;const r=f.call(e);r&&r.catch&&r.catch(()=>alert(msg))}}
   catch(x){alert(msg)}}
 ['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,()=>document.body.classList.toggle('isfs',!!(document.fullscreenElement||document.webkitFullscreenElement))));
-const VERSION='3.2.3',VERSION_DATE='2026-12-23';
+const VERSION='3.2.4',VERSION_DATE='2026-12-23';
 document.addEventListener('DOMContentLoaded',()=>{const v=document.getElementById('verTag');if(v)v.textContent='Karaoke v'+VERSION});
 const DEFAULT_SETTINGS={musicVol:100,micVol:100,echoVol:100,sfxVol:100,mv:true,scoring:true,latency:150,micSource:'auto',monitorHostMic:false,hostAEC:false,duet:false,vc:'none'};
 const VC_LIST=[['none','なし'],['hi','高い声'],['kids','こども'],['helium','ヘリウム'],['lo','低い声'],['oyaji','おじさん'],['demon','魔王'],['robot','ロボット'],['alien','宇宙人'],['harm','ハモり上'],['harml','ハモり下'],['chorus','合唱'],['yama','やまびこ'],['hall','ホール'],['trem','ふるえ'],['vib','ビブラート'],['radio','ラジオ'],['tel','電話'],['mega','メガホン']];
@@ -1780,13 +1780,19 @@ class Player{
     this.el=this.yt=this.mvp=this.mvEl=this.srcNode=null;
     if(this.e.ctx&&this.e.ctx.state==='suspended')this.e.ctx.resume();
   }
+  syncMv(t){   // MV映像のズレ補正。シーク中・読み込み中・直前に補正した直後は触らない（無限ループ防止）
+    const v=this.mvEl;if(!v||!this.playing||v.seeking||v.readyState<2)return;
+    const now=performance.now();if(now-(this._mvFix||0)<3000)return;
+    if(isFinite(v.duration)&&t>v.duration)return;
+    if(Math.abs(v.currentTime-t)>1.2){this._mvFix=now;try{v.currentTime=t}catch(e){}}
+  }
   time(){
     if(this.clock&&this.t0!=null){
       const c=this.e.ctx,t=this.st?Math.max(0,this.st.sourcePosition/c.sampleRate+(c.currentTime-this.cbT-4096/c.sampleRate)*(this.tempo||1)):Math.max(0,c.currentTime-(c.outputLatency||0)-this.t0);
-      if(this.mvEl&&this.playing&&Math.abs(this.mvEl.currentTime-t)>0.5)try{this.mvEl.currentTime=t}catch(e){}
+      this.syncMv(t);
       if(t>this.clockDur+0.3&&!this.ended)this.fin();return t}
     if(this.el){const t=this.el.currentTime;
-      if(this.mvEl&&this.playing&&Math.abs(this.mvEl.currentTime-t)>0.4)try{this.mvEl.currentTime=t}catch(e){}
+      this.syncMv(t);
       return t}
     if(this.yt)try{return this.yt.getCurrentTime()}catch(e){}
     return 0;
