@@ -21,6 +21,7 @@ textarea{min-height:110px;font-size:13px}
  repeating-linear-gradient(115deg,rgba(255,255,255,.03) 0 2vh,rgba(255,255,255,0) 2vh 6vh);pointer-events:none}
 #mvWrap{position:absolute;inset:0;background:#000;opacity:.55;z-index:0;overflow:hidden}
 #mvWrap iframe{width:100%;height:100%;border:0;pointer-events:none}
+#mvWrap video{width:100%;height:100%;object-fit:cover;background:#000;pointer-events:none}
 #mvWrap.mini{inset:auto 1.5vh 10.5vh auto;width:26vh;height:14.6vh;opacity:.9;border:.3vh solid #7fc4ff;border-radius:1vh;z-index:5}
 #mvWrap.off{display:none}
 #hHdr{position:absolute;left:0;right:0;top:0;height:13vh;z-index:3;display:flex;align-items:center;gap:2vw;padding:0 3vw;
@@ -598,19 +599,34 @@ class Player{
     this.stop();this.song=song;const a=song.audio||{type:'synth'};this.kind=a.type;this.ended=false;this.direct=false;
     this.vol=st.musicVol;const wrap=$('#mvWrap');
     wrap.innerHTML='<div id="ytHost"></div>';wrap.className='off';
+    this.mvEl=null;
+    if(song.mvAudio==='mv'&&(song.mvUrl||song.mvId)){   // MVの動画の音声を使う
+      if(song.mvUrl){this.kind='file';await this.loadFile(song.mvUrl,st,true);wrap.className=st.mv?'':'off'}
+      else{this.kind='yt';await this.loadYT(ytId(song.mvId),st,false,st.mv)}
+      return}
     if(a.type==='file')await this.loadFile(a.url,st);
     else if(a.type==='yt')await this.loadYT(ytId(a.ytId||a.url),st,false,st.mv);
-    if(a.type!=='yt'&&song.mvId&&st.mv)this.mv=await this.loadYT(song.mvId,st,true,true,true);
+    if(a.type!=='yt'&&st.mv){
+      if(song.mvUrl)await this.loadMvFile(song.mvUrl);
+      else if(song.mvId)this.mv=await this.loadYT(song.mvId,st,true,true,true)}
   }
-  loadFile(url){
+  loadMvFile(url){   // 音声は使わない（映像のみ・ミュート）
+    return new Promise(res=>{
+      const v=document.createElement('video');v.muted=true;v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';v.src=url;
+      $('#mvWrap').appendChild(v);$('#mvWrap').className='';this.mvEl=v;
+      v.addEventListener('loadeddata',()=>res(),{once:true});v.addEventListener('error',()=>res(),{once:true});setTimeout(res,8000)})
+  }
+  loadFile(url,st,vid){
     return new Promise((res,rej)=>{
-      const mk=cors=>{const el=new Audio();if(cors)el.crossOrigin='anonymous';el.preload='auto';el.src=url;return el};
-      let el=mk(true),tried=false;
-      const ok=()=>{this.el=el;
+      const mk=cors=>{const el=vid?document.createElement('video'):new Audio();
+        if(vid){el.playsInline=true;el.setAttribute('playsinline','');$('#mvWrap').appendChild(el)}
+        if(cors)el.crossOrigin='anonymous';el.preload='auto';el.src=url;return el};
+      let el=mk(true),tried=false,done=false;
+      const ok=()=>{done=true;this.el=el;
         if(!this.direct){try{this.srcNode=this.e.ctx.createMediaElementSource(el);this.srcNode.connect(this.e.musicGain)}catch(e){}}
         el.onended=()=>this.fin();res()};
       el.addEventListener('canplay',ok,{once:true});
-      el.addEventListener('error',()=>{if(!tried){tried=true;this.direct=true;el=mk(false);   // CORS不可: 音量は100%まで
+      el.addEventListener('error',()=>{if(done)return;if(!tried){tried=true;this.direct=true;if(vid)el.remove();el=mk(false);   // CORS不可: 音量は100%まで
         el.addEventListener('canplay',ok,{once:true});el.addEventListener('error',()=>rej(new Error('音源を読み込めません')),{once:true})}
         else rej(new Error('音源を読み込めません'))},{once:true});
       setTimeout(()=>rej(new Error('音源の読み込みがタイムアウトしました')),20000);
@@ -640,22 +656,26 @@ class Player{
     if(this.el){this.el.play().catch(e=>console.warn(e));if(this.direct)this.el.volume=Math.min(1,this.vol/100)}
     if(this.yt)this.yt.playVideo();
     if(this.mvp)this.mvp.playVideo();
+    if(this.mvEl)this.mvEl.play().catch(()=>{});
   }
-  pause(){this.playing=false;if(this.el)this.el.pause();if(this.yt)this.yt.pauseVideo();if(this.mvp)this.mvp.pauseVideo();if(this.kind==='synth')this.e.ctx.suspend()}
-  resume(){this.playing=true;if(this.el)this.el.play();if(this.yt)this.yt.playVideo();if(this.mvp)this.mvp.playVideo();if(this.kind==='synth')this.e.ctx.resume()}
+  pause(){this.playing=false;if(this.el)this.el.pause();if(this.yt)this.yt.pauseVideo();if(this.mvp)this.mvp.pauseVideo();if(this.mvEl)this.mvEl.pause();if(this.kind==='synth')this.e.ctx.suspend()}
+  resume(){this.playing=true;if(this.el)this.el.play();if(this.yt)this.yt.playVideo();if(this.mvp)this.mvp.playVideo();if(this.mvEl)this.mvEl.play().catch(()=>{});if(this.kind==='synth')this.e.ctx.resume()}
   stop(){
     this.playing=false;this.ended=true;this.t0=null;
     try{if(this.el){this.el.pause();this.el.src=''}}catch(e){}
-    try{if(this.yt)this.yt.destroy()}catch(e){}try{if(this.mvp)this.mvp.destroy()}catch(e){}
+    try{if(this.yt)this.yt.destroy()}catch(e){}try{if(this.mvp)this.mvp.destroy()}catch(e){}try{if(this.mvEl){this.mvEl.pause();this.mvEl.removeAttribute('src');this.mvEl.remove()}}catch(e){}
+    try{if(this.el&&this.el.tagName==='VIDEO')this.el.remove()}catch(e){}
     try{this.srcNode&&this.srcNode.disconnect()}catch(e){}
     (this.synthNodes||[]).forEach(n=>{try{n.stop()}catch(e){}});this.synthNodes=[];
-    this.el=this.yt=this.mvp=this.srcNode=null;
+    this.el=this.yt=this.mvp=this.mvEl=this.srcNode=null;
     if(this.e.ctx&&this.e.ctx.state==='suspended')this.e.ctx.resume();
   }
   time(){
     if(this.kind==='synth'&&this.t0!=null){const t=this.e.ctx.currentTime-this.t0;
       if(t>this.song.dur&&!this.ended)this.fin();return t}
-    if(this.el)return this.el.currentTime;
+    if(this.el){const t=this.el.currentTime;
+      if(this.mvEl&&this.playing&&Math.abs(this.mvEl.currentTime-t)>0.4)try{this.mvEl.currentTime=t}catch(e){}
+      return t}
     if(this.yt)try{return this.yt.getCurrentTime()}catch(e){}
     return 0;
   }
@@ -1041,21 +1061,25 @@ const Remote={tab:'reserve',num:'',R:{},q:'',reg:null,
     return `<button class="btn big pink" data-act="new">＋ 新しい曲を登録</button><div class="card" style="margin-top:12px"><h3>登録済みの曲</h3>${songArr().map(s=>`<div class="item"><div class="m"><b>${esc(s.title)}</b><small>No.${esc(s.no)}　${s.pitch&&s.pitch.length?'音程'+s.pitch.length+'音':'音程なし'}　${esc((s.audio||{}).type||'')}</small></div>
       ${s.builtin?'':`<button class="btn sm" data-act="edit" data-no="${s.no}">編集</button><button class="btn sm pink" data-act="rm" data-no="${s.no}">削除</button>`}</div>`).join('')}</div>
       <div class="mini">曲データは Firestore の karaoke_songs に保存され、全端末で共有されます。音源・歌詞は権利者の許諾の範囲でご利用ください。</div>`},
-  regForm(){const r=this.reg,a=r.audio||{type:'file'};
+  regForm(){const r=this.reg,a=r.audio||{type:'file'},mt=r.mvType||(r.mvUrl?'file':r.mvId?'yt':'none');
     return `<div class="card"><h3>曲情報</h3><input id="r_no" placeholder="曲番号（空欄で自動）" value="${esc(r.no)}" inputmode="numeric" style="margin-bottom:8px">
       <input id="r_title" placeholder="曲名" value="${esc(r.title)}" style="margin-bottom:8px"><input id="r_artist" placeholder="歌手" value="${esc(r.artist)}"></div>
-      <div class="card"><h3>音源</h3><select id="r_atype" style="margin-bottom:8px"><option value="file" ${a.type==='file'?'selected':''}>音声ファイル（mp3等）</option><option value="yt" ${a.type==='yt'?'selected':''}>YouTube（音声もYouTube）</option></select>
-      <div id="r_afile" class="${a.type==='file'?'':'hidden'}"><input id="r_aurl" placeholder="音源のURL（またはファイルを選んでアップロード）" value="${esc(a.url||'')}"><input type="file" id="r_upl" accept="audio/*" style="margin-top:8px"><div class="mini" id="r_prog"></div></div>
+      <div class="card"><h3>音源</h3><select id="r_atype" style="margin-bottom:8px"><option value="file" ${a.type==='file'?'selected':''}>ファイル（mp3・mp4・m4a・wavなど）</option><option value="yt" ${a.type==='yt'?'selected':''}>YouTube（音声もYouTube）</option></select>
+      <div id="r_afile" class="${a.type==='file'?'':'hidden'}"><input id="r_aurl" placeholder="音源のURL（またはファイルを選んでアップロード）" value="${esc(a.url||'')}"><input type="file" id="r_upl" accept="audio/*,video/*,.mp3,.mp4,.m4a,.wav,.aac,.ogg,.webm" style="margin-top:8px"><div class="mini" id="r_prog"></div></div>
       <div id="r_ayt" class="${a.type==='yt'?'':'hidden'}"><input id="r_ytid" placeholder="YouTubeのURLまたは動画ID" value="${esc(a.ytId||'')}"></div>
-      <input id="r_mv" placeholder="MV用 YouTube URL/ID（任意）" value="${esc(r.mvId||'')}" style="margin-top:8px"></div>
+      </div>
+      <div class="card"><h3>MV（任意）</h3><select id="r_mvtype" style="margin-bottom:8px"><option value="none" ${mt==='none'?'selected':''}>MVなし</option><option value="yt" ${mt==='yt'?'selected':''}>YouTube</option><option value="file" ${mt==='file'?'selected':''}>動画ファイル（mp4など）</option></select>
+      <div class="${mt==='yt'?'':'hidden'}"><input id="r_mv" placeholder="MV用 YouTube URL/ID" value="${esc(r.mvId||'')}"></div>
+      <div class="${mt==='file'?'':'hidden'}"><input id="r_mvurl" placeholder="動画のURL（またはファイルを選んでアップロード）" value="${esc(r.mvUrl||'')}"><input type="file" id="r_mvupl" accept="video/*,.mp4,.webm,.mov,.m4v" style="margin-top:8px"><div class="mini" id="r_mvprog"></div></div>
+      <div class="${mt==='none'?'hidden':''}" style="margin-top:8px"><div class="mini" style="margin-bottom:4px">再生する音声</div><select id="r_mvaudio"><option value="song" ${r.mvAudio!=='mv'?'selected':''}>上の「音源」の音声を使う（MVは映像だけ）</option><option value="mv" ${r.mvAudio==='mv'?'selected':''}>MV動画の音声を使う（音源は不要）</option></select></div></div>
       <div class="card"><h3>歌詞（LRC形式）</h3><button class="btn sm" data-act="lrcsearch">LRCLIBで検索（無料）</button>
       <textarea id="r_lrc" placeholder="[00:12.30]歌詞の1行目&#10;[00:16.80]歌詞の2行目" style="margin-top:8px">${esc(r.lrc)}</textarea></div>
       <div class="card"><h3>音程（${(r.pitch||[]).length}音）</h3>
       <div class="row"><button class="btn sm" data-act="pgen">ボーカル音源から自動生成</button><button class="btn sm gray" data-act="pedit">手で編集</button><button class="btn sm gray" data-act="pclr">消去</button></div>
-      <input type="file" id="r_vocal" accept="audio/*" class="hidden"><div class="mini" id="r_pstat">音程ガイドが無い曲は、リズム・安定性・表現力だけで採点します。</div></div>
+      <input type="file" id="r_vocal" accept="audio/*,video/*" class="hidden"><div class="mini" id="r_pstat">音程ガイドが無い曲は、リズム・安定性・表現力だけで採点します。</div></div>
       <div class="row"><button class="btn big" data-act="regsave" style="flex:2">保存</button><button class="btn big gray" data-act="regcancel" style="flex:1">戻る</button></div>`},
   readForm(){const r=this.reg;if(!$('#r_title'))return;
-    r.no=$('#r_no').value.trim();r.title=$('#r_title').value.trim();r.artist=$('#r_artist').value.trim();r.lrc=$('#r_lrc').value;r.mvId=ytId($('#r_mv').value);
+    r.no=$('#r_no').value.trim();r.title=$('#r_title').value.trim();r.artist=$('#r_artist').value.trim();r.lrc=$('#r_lrc').value;const mt=$('#r_mvtype').value;r.mvType=mt;r.mvId=mt==='yt'?ytId($('#r_mv').value):'';r.mvUrl=mt==='file'?$('#r_mvurl').value.trim():'';r.mvAudio=mt==='none'?'song':$('#r_mvaudio').value;
     const type=$('#r_atype').value;r.audio=type==='yt'?{type:'yt',ytId:ytId($('#r_ytid').value)}:{type:'file',url:$('#r_aurl').value.trim()}},
   bind(b){
     b.onclick=async e=>{
@@ -1088,16 +1112,19 @@ const Remote={tab:'reserve',num:'',R:{},q:'',reg:null,
     b.onchange=e=>{const t=e.target;
       if(t.dataset.set)this.set(t.dataset.set,t.checked);
       if(t.dataset.sel)this.set(t.dataset.sel,t.value);
-      if(t.id==='r_atype'){this.readForm();this.render()}
-      if(t.id==='r_upl'&&t.files[0]){this.upload(t.files[0])}
+      if(t.id==='r_atype'||t.id==='r_mvtype'||t.id==='r_mvaudio'){this.readForm();this.render()}
+      if(t.id==='r_upl'&&t.files[0]){this.upload(t.files[0],'r_aurl','r_prog')}
+      if(t.id==='r_mvupl'&&t.files[0]){this.upload(t.files[0],'r_mvurl','r_mvprog')}
       if(t.id==='r_vocal'&&t.files[0]){this.genPitch(t.files[0])}};
   },
-  async upload(f){const p=$('#r_prog');try{p.textContent='アップロード中…';const url=await this.backend.upload(f,f.name,v=>p.textContent='アップロード中 '+Math.round(v*100)+'%');
-      $('#r_aurl').value=url;p.textContent='完了'+(this.backend.kind==='local'?'（ローカルモードでは再読込すると無効になります）':'')}catch(e){p.textContent='失敗: '+e.message+'（FirebaseのStorageを有効にするか、URLを直接入力してください）'}},
+  async upload(f,target,prog){const p=$('#'+prog);try{p.textContent='アップロード中…';const url=await this.backend.upload(f,f.name,v=>p.textContent='アップロード中 '+Math.round(v*100)+'%');
+      $('#'+target).value=url;p.textContent='完了'+(this.backend.kind==='local'?'（ローカルモードでは再読込すると無効になります）':'')}catch(e){p.textContent='失敗: '+e.message+'（FirebaseのStorageを有効にするか、URLを直接入力してください）'}},
   async saveReg(){
     const r=this.reg;if(!r.title){alert('曲名を入力してください');return}
-    if(r.audio.type==='file'&&!r.audio.url){alert('音源のURLかファイルを指定してください');return}
-    if(r.audio.type==='yt'&&!r.audio.ytId){alert('YouTube の動画を指定してください');return}
+    const mvOnly=r.mvAudio==='mv'&&(r.mvUrl||r.mvId);
+    if(r.mvAudio==='mv'&&!mvOnly){alert('MVの動画を指定してください');return}
+    if(!mvOnly&&r.audio.type==='file'&&!r.audio.url){alert('音源のURLかファイルを指定してください');return}
+    if(!mvOnly&&r.audio.type==='yt'&&!r.audio.ytId){alert('YouTube の動画を指定してください');return}
     if(!r.no){const mx=Math.max(100000,...songArr().map(s=>parseInt(s.no)||0));r.no=String(mx+1).padStart(6,'0')}
     r.no=String(r.no).padStart(6,'0');if(r.no===DEMO.no){alert('その番号は使えません');return}
     r.dur=r.pitch&&r.pitch.length?Math.ceil(Math.max(...r.pitch.map(n=>n.t+n.d))+5):0;
