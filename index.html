@@ -1,0 +1,1161 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#061033">
+<title>カラオケ</title>
+<style>
+:root{--navy:#061033;--blue:#1c4fd8;--cyan:#38d7ff;--pink:#ff3d7f;--gold:#ffd23f}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#000;color:#fff;overflow:hidden;
+  font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Meiryo",sans-serif}
+.hidden{display:none!important}
+button{font:inherit;color:inherit;cursor:pointer}
+input,select,textarea{font:inherit;color:#fff;background:#0b1d57;border:1px solid #3d63c9;border-radius:8px;padding:10px;width:100%}
+textarea{min-height:110px;font-size:13px}
+
+/* ============ 本体(テレビ) ============ */
+#host{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 120%,#1f5ee0 0%,#0a2276 45%,#050b26 100%);overflow:hidden}
+#host::before{content:"";position:absolute;inset:0;background:
+ repeating-linear-gradient(115deg,rgba(255,255,255,.03) 0 2vh,rgba(255,255,255,0) 2vh 6vh);pointer-events:none}
+#mvWrap{position:absolute;inset:0;background:#000;opacity:.55;z-index:0;overflow:hidden}
+#mvWrap iframe{width:100%;height:100%;border:0;pointer-events:none}
+#mvWrap.mini{inset:auto 1.5vh 10.5vh auto;width:26vh;height:14.6vh;opacity:.9;border:.3vh solid #7fc4ff;border-radius:1vh;z-index:5}
+#mvWrap.off{display:none}
+#hHdr{position:absolute;left:0;right:0;top:0;height:13vh;z-index:3;display:flex;align-items:center;gap:2vw;padding:0 3vw;
+  background:linear-gradient(#2d5be0,#0e2a86 55%,#0a1c5c);border-bottom:.4vh solid #8fd0ff;box-shadow:0 .6vh 2.4vh rgba(0,0,0,.65)}
+#hHdr::after{content:"";position:absolute;left:0;right:0;top:0;height:48%;background:linear-gradient(rgba(255,255,255,.28),rgba(255,255,255,.04));pointer-events:none}
+#hNo{background:linear-gradient(#ffe36b,#e9a800);color:#3a2600;font-weight:900;border-radius:1vh;padding:.8vh 1.6vh;font-size:3.2vh;letter-spacing:.1em;box-shadow:0 .3vh 0 #8a5e00}
+#hTitle{font-size:5.4vh;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 .3vh .6vh rgba(0,0,0,.6)}
+#hArtist{font-size:3vh;color:#bfe0ff;white-space:nowrap;margin-left:1.4vw}
+#hRight{margin-left:auto;text-align:right;line-height:1.35;font-size:2.4vh;color:#cfe4ff;white-space:nowrap;z-index:1}
+#hRight b{color:var(--gold);font-size:3.2vh;letter-spacing:.12em}
+#hPitch{position:absolute;left:0;right:0;top:15vh;height:34vh;z-index:2}
+#hPitch canvas{width:100%;height:100%;display:block}
+#hLyr{position:absolute;left:0;right:0;top:52vh;height:34vh;z-index:2}
+.ly{position:absolute;white-space:nowrap;font-size:7.6vh;font-weight:900;line-height:1.25;letter-spacing:.05em}
+.ly .b,.ly .f{text-shadow:-.5vh -.5vh 0 #05102e,.5vh -.5vh 0 #05102e,-.5vh .5vh 0 #05102e,.5vh .5vh 0 #05102e,0 .7vh 0 #05102e,0 -.7vh 0 #05102e,.7vh 0 0 #05102e,-.7vh 0 0 #05102e}
+.ly .b{color:#fff}
+.ly .f{position:absolute;left:0;top:0;color:#35d6ff;clip-path:inset(0 100% 0 0)}
+#ly0{left:9vw;top:1vh}
+#ly1{left:20vw;top:15vh}
+#dots{position:absolute;left:9vw;top:-5vh;display:flex;gap:1.6vh}
+#dots i{width:3.4vh;height:3.4vh;border-radius:50%;background:#ff4b8b;box-shadow:0 0 1.6vh #ff4b8b;border:.4vh solid #fff}
+#hFtr{position:absolute;left:0;right:0;bottom:0;height:9vh;z-index:4;display:flex;align-items:center;gap:2vw;padding:0 3vw;
+  background:linear-gradient(#081a56,#030a26);border-top:.3vh solid #3f78e8;font-size:2.7vh}
+#hNext{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#cfe4ff}
+#hNext b{color:var(--gold);margin-right:1vw}
+#hMeter{width:24vw;height:3vh;border-radius:1.5vh;background:#0b1d57;border:.3vh solid #5c88ee;overflow:hidden}
+#hMeter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#27d3ff,#8dff8d,#ffe45c)}
+#hInd{display:flex;gap:1vw;font-size:2.2vh}
+#hInd span{padding:.4vh 1.2vh;border-radius:1vh;background:#12306f;color:#9fc3ff}
+#hInd span.on{background:#1fbf7a;color:#022}
+#hIdle,#hRes{position:absolute;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+#hIdle{background:radial-gradient(ellipse at 50% 60%,#1c58e2 0%,#0a2276 55%,#030922 100%)}
+#hIdle h1{font-size:13vh;margin:0;letter-spacing:.2em;background:linear-gradient(#fff,#8fd0ff);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 0 2vh rgba(80,170,255,.8))}
+#hIdle .sub{font-size:4vh;margin:2vh 0 4vh;color:#cfe4ff}
+#hIdle .codebox{background:rgba(0,0,0,.45);border:.4vh solid #7fc4ff;border-radius:2vh;padding:2vh 5vh;font-size:3vh}
+#hIdle .codebox b{display:block;font-size:11vh;color:var(--gold);letter-spacing:.25em;line-height:1.1}
+#hIdle .url{font-size:2.4vh;color:#9fc3ff;margin-top:1.6vh;word-break:break-all;max-width:80vw}
+#hIdle .q{margin-top:3vh;font-size:2.8vh;color:#cfe4ff;max-width:80vw}
+#hClock{position:absolute;right:3vw;top:3vh;font-size:4vh;color:#bfe0ff}
+#hGear{position:absolute;left:2vw;bottom:2vh;background:rgba(255,255,255,.12);border:0;border-radius:1vh;padding:1vh 2vh;font-size:2.2vh;color:#cfe4ff}
+#hRes{background:radial-gradient(ellipse at 50% 40%,#2a63e8 0%,#0a2276 60%,#030922 100%)}
+#hRes .who{font-size:3.6vh;color:#cfe4ff}
+#hRes .big{font-size:26vh;font-weight:900;line-height:1;color:#fff;text-shadow:0 0 4vh #4aa8ff,0 .8vh 0 #0a2276;font-variant-numeric:tabular-nums}
+#hRes .big small{font-size:9vh}
+#hRes .rank{font-size:7vh;font-weight:900;color:var(--gold);margin:.5vh 0}
+#hRes .cmt{font-size:3.4vh;color:#e6f1ff;margin-bottom:2vh}
+#hRes .row{display:flex;align-items:center;gap:5vw}
+#radar{width:30vh;height:30vh}
+#bars{width:34vw;text-align:left;font-size:2.8vh}
+#bars div{display:flex;align-items:center;gap:1.4vw;margin:1.2vh 0}
+#bars span{width:9vw}
+#bars em{flex:1;height:2.4vh;background:#0b1d57;border-radius:1.2vh;overflow:hidden;border:.2vh solid #5c88ee}
+#bars em i{display:block;height:100%;width:0;background:linear-gradient(90deg,#27d3ff,#ffe45c);transition:width 1s}
+#bars b{width:6vw;text-align:right}
+#startOv{position:fixed;inset:0;z-index:50;background:rgba(3,9,34,.92);display:flex;flex-direction:column;gap:3vh;align-items:center;justify-content:center;text-align:center;padding:5vw}
+#startOv button{font-size:5vh;font-weight:900;padding:2vh 8vh;border-radius:5vh;border:0;background:linear-gradient(#ffe36b,#e9a800);color:#3a2600;box-shadow:0 .8vh 0 #8a5e00}
+#startOv p{font-size:2.6vh;color:#bcd6ff;max-width:70vw;margin:0}
+
+/* ============ リモコン / マイク端末 ============ */
+#remote,#micdev{position:fixed;inset:0;display:flex;flex-direction:column;background:linear-gradient(#0a1c5c,#061033);overflow:hidden}
+.rHdr{display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top) + 10px) 12px 10px;background:linear-gradient(#2d5be0,#0e2a86);border-bottom:2px solid #8fd0ff}
+.rHdr .t{font-weight:900;font-size:18px;flex:1}
+.chip{border:0;border-radius:16px;padding:6px 12px;font-size:13px;background:rgba(0,0,0,.35);color:#fff}
+.chip.ok{background:#1fbf7a;color:#022}
+.chip.ng{background:#c23b4b}
+#rBody{flex:1;overflow:auto;padding:12px;-webkit-overflow-scrolling:touch}
+#rTabs{display:flex;background:#030a26;border-top:1px solid #2a4aa8;padding-bottom:env(safe-area-inset-bottom)}
+#rTabs button{flex:1;border:0;background:none;padding:10px 0;font-size:12px;color:#8fb0f0}
+#rTabs button.on{color:var(--gold);font-weight:700}
+#rTabs button i{display:block;font-style:normal;font-size:20px}
+.card{background:#0b1d57;border:1px solid #2a4aa8;border-radius:12px;padding:12px;margin-bottom:12px}
+.card h3{margin:0 0 8px;font-size:14px;color:#9fc3ff}
+.npad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.npad button{padding:16px 0;font-size:24px;font-weight:700;border-radius:12px;border:1px solid #3d63c9;background:linear-gradient(#173a9a,#0c2370)}
+.npad button.pri{background:linear-gradient(#ff7a9d,#d62a63);border-color:#ff9db6}
+.disp{font-size:34px;font-weight:900;letter-spacing:.2em;text-align:center;min-height:44px;color:var(--gold)}
+.dsub{text-align:center;font-size:14px;color:#cfe4ff;min-height:20px;margin-bottom:8px}
+.row{display:flex;align-items:center;gap:8px}
+.item{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid #1d3a86}
+.item:last-child{border-bottom:0}
+.item .m{flex:1;min-width:0}
+.item .m b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .m small{color:#9fc3ff}
+.btn{border:0;border-radius:10px;padding:10px 14px;background:linear-gradient(#2d5be0,#173a9a);font-weight:700}
+.btn.pink{background:linear-gradient(#ff7a9d,#d62a63)}
+.btn.gray{background:#25396f}
+.btn.sm{padding:6px 10px;font-size:13px}
+.btn.big{width:100%;padding:14px;font-size:16px}
+.sl{margin:12px 0}
+.sl label{display:flex;justify-content:space-between;font-size:14px;margin-bottom:4px}
+.sl input[type=range]{padding:0;height:28px;background:none;border:0;accent-color:#ffd23f}
+.sw{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #1d3a86}
+.sw input{width:24px;height:24px}
+.mini{font-size:12px;color:#9fc3ff;line-height:1.5}
+.modal{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:16px}
+.modal .box{background:#0b1d57;border:2px solid #5c88ee;border-radius:16px;padding:16px;width:100%;max-width:520px;max-height:90vh;overflow:auto}
+.modal h2{margin:0 0 10px;font-size:18px}
+.lvl{height:14px;border-radius:7px;background:#12306f;overflow:hidden;margin:8px 0}
+.lvl i{display:block;height:100%;width:0;background:linear-gradient(90deg,#27d3ff,#ffe45c)}
+#micdev .center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:20px;text-align:center}
+#micBtn{width:46vmin;height:46vmin;border-radius:50%;border:0;font-size:6vmin;font-weight:900;background:linear-gradient(#3a4a7a,#1a2450)}
+#micBtn.on{background:linear-gradient(#ff7a9d,#d62a63);box-shadow:0 0 6vmin rgba(255,61,127,.7)}
+</style>
+</head>
+<body>
+
+<!-- ====== 本体 ====== -->
+<div id="host" class="hidden">
+  <div id="mvWrap" class="off"><div id="ytHost"></div></div>
+  <div id="hHdr">
+    <div id="hNo">No.------</div>
+    <div id="hTitle">---</div><div id="hArtist"></div>
+    <div id="hRight"><div>接続番号 <b id="hCode">----</b></div><div id="hCnt"></div></div>
+  </div>
+  <div id="hPitch"><canvas id="pitchCv"></canvas></div>
+  <div id="hLyr"><div id="dots" class="hidden"><i></i><i></i><i></i></div>
+    <div class="ly" id="ly0"></div><div class="ly" id="ly1"></div></div>
+  <div id="hFtr">
+    <div id="hNext"></div>
+    <div id="hMeter" title="音程の合い具合"><i></i></div>
+    <div id="hInd"><span id="iMic">MIC</span><span id="iEcho">ECHO</span><span id="iMv">MV</span><span id="iSc">採点</span></div>
+  </div>
+  <div id="hIdle">
+    <div id="hClock"></div>
+    <h1>KARAOKE</h1>
+    <div class="sub">スマホで曲を予約してね</div>
+    <div class="codebox">接続番号<b id="idleCode">----</b></div>
+    <div class="url" id="idleUrl"></div>
+    <div class="q" id="idleQ"></div>
+    <button id="hGear">接続番号を変更</button>
+  </div>
+  <div id="hRes" class="hidden">
+    <div class="who" id="resWho"></div>
+    <div class="big" id="resNum">0<small>.00点</small></div>
+    <div class="rank" id="resRank"></div>
+    <div class="cmt" id="resCmt"></div>
+    <div class="row"><canvas id="radar" width="400" height="400"></canvas>
+      <div id="bars"></div></div>
+  </div>
+  <div id="startOv">
+    <h1 style="margin:0;font-size:8vh;letter-spacing:.2em">KARAOKE</h1>
+    <p>本体モード。音を出すため、一度だけ下のボタンを押してください。<br>本体マイクを使う場合はマイクの許可も求められます（リモコンからマイク端末を使うなら拒否してOK）。</p>
+    <button id="startBtn">スタート</button>
+  </div>
+</div>
+
+<!-- ====== リモコン ====== -->
+<div id="remote" class="hidden">
+  <div class="rHdr"><div class="t">リモコン</div>
+    <button class="chip" id="rCodeBtn">接続番号 ----</button><span class="chip ng" id="rStat">本体を探し中</span></div>
+  <div id="rBody"></div>
+  <div id="rTabs">
+    <button data-t="reserve"><i>🔢</i>予約</button><button data-t="search"><i>🔍</i>検索</button>
+    <button data-t="ctrl"><i>🎛</i>操作</button><button data-t="set"><i>⚙</i>設定</button><button data-t="reg"><i>📝</i>曲登録</button>
+  </div>
+</div>
+
+<!-- ====== マイク端末 ====== -->
+<div id="micdev" class="hidden">
+  <div class="rHdr"><div class="t">マイク端末</div><button class="chip" id="mCodeBtn">接続番号 ----</button><span class="chip ng" id="mStat">未接続</span></div>
+  <div class="center">
+    <button id="micBtn">マイク<br>OFF</button>
+    <div class="lvl" style="width:70%"><i id="mLvl"></i></div>
+    <div class="mini">本体に表示されている接続番号を入力して、ボタンを押すとこの端末の声が本体に入ります。<br>ハウリング防止のため、テレビの近くでは音量を控えめに。</div>
+  </div>
+</div>
+
+<div id="modalRoot"></div>
+
+<script>
+'use strict';
+/* =====================================================================
+   カラオケ  index.html (本体 / リモコン / マイク端末 を1ファイルで)
+   - URL末尾が「!」「！」→本体、何もなし→リモコン、?mic →マイク端末
+   - Firebase を使う場合は下の FIREBASE_CONFIG に貼り付け
+     （空のままでも、画面の案内から貼り付けて各端末に保存できます）
+   ===================================================================== */
+const FIREBASE_CONFIG = null;
+/* 例:
+const FIREBASE_CONFIG = { apiKey:"...", authDomain:"...", projectId:"...", storageBucket:"...", messagingSenderId:"...", appId:"..." };
+*/
+
+const $=(s,el)=>(el||document).querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k,d){try{const v=localStorage.getItem('kr_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},
+             set(k,v){try{localStorage.setItem('kr_'+k,JSON.stringify(v))}catch(e){}}};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const clean=o=>JSON.parse(JSON.stringify(o));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const DEFAULT_SETTINGS={musicVol:100,micVol:100,echoVol:100,sfxVol:100,mv:true,scoring:true,latency:150,micSource:'auto',monitorHostMic:false};
+
+function detectRole(){
+  let h=location.pathname+location.search+location.hash;
+  try{h=decodeURIComponent(h)}catch(e){}
+  if(/[?#&\/]mic(\b|$)/i.test(location.search+location.hash))return 'mic';
+  if(/[!！]$/.test(h)||/[?#&][!！]/.test(h)||/[?#&]host\b/i.test(h))return 'host';
+  return 'remote';
+}
+
+/*PURE-START*/
+function foldDiff(m,t){let d=(((m-t)%12)+12)%12;if(d>6)d-=12;return d}
+
+// YIN 風のピッチ検出。buf: Float32Array（生のマイク波形）
+function detectPitch(buf,sr,gate){
+  const dec=Math.max(1,Math.round(sr/12000)),fs=sr/dec,n=Math.floor(buf.length/dec);
+  const x=new Float32Array(n);
+  for(let i=0;i<n;i++){let s=0;for(let j=0;j<dec;j++)s+=buf[i*dec+j];x[i]=s/dec}
+  let e=0;for(let i=0;i<n;i++)e+=x[i]*x[i];
+  const rms=Math.sqrt(e/n);
+  if(rms<(gate||0.012))return{rms,midi:null};
+  const tauMax=Math.floor(fs/75),tauMin=Math.max(2,Math.floor(fs/1100)),W=n-tauMax;
+  if(W<64)return{rms,midi:null};
+  const d=new Float32Array(tauMax+1),c=new Float32Array(tauMax+1);
+  for(let tau=1;tau<=tauMax;tau++){let s=0;for(let i=0;i<W;i++){const df=x[i]-x[i+tau];s+=df*df}d[tau]=s}
+  c[0]=1;let run=0;
+  for(let tau=1;tau<=tauMax;tau++){run+=d[tau];c[tau]=d[tau]*tau/(run||1)}
+  let tau=-1;
+  for(let t=tauMin;t<tauMax;t++){if(c[t]<0.18){while(t+1<tauMax&&c[t+1]<c[t])t++;tau=t;break}}
+  if(tau<0)return{rms,midi:null};
+  let tt=tau;
+  if(tau>1&&tau<tauMax){const a=c[tau-1],b=c[tau],cc=c[tau+1],den=2*(2*b-a-cc);if(den!==0)tt=tau+(cc-a)/den}
+  const f0=fs/tt;
+  if(f0<75||f0>1100)return{rms,midi:null};
+  return{rms,midi:69+12*Math.log2(f0/440)};
+}
+
+function parseLrc(text){
+  const out=[];if(!text)return out;
+  const tagRe=/\[(\d+):(\d+(?:\.\d+)?)\]/g;
+  for(const raw of text.split(/\r?\n/)){
+    const tags=[...raw.matchAll(tagRe)];if(!tags.length)continue;
+    let body=raw.replace(tagRe,'').trim(),segs=null;
+    if(/<\d+:\d+(?:\.\d+)?>/.test(body)){
+      segs=[];let cur=null;
+      for(const p of body.split(/(<\d+:\d+(?:\.\d+)?>)/)){
+        const m=p.match(/^<(\d+):(\d+(?:\.\d+)?)>$/);
+        if(m)cur=+m[1]*60+ +m[2];else if(p&&cur!=null)segs.push({t:cur,txt:p});
+      }
+      body=segs.map(s=>s.txt).join('');
+    }
+    if(!body)continue;
+    for(const tg of tags)out.push({t:+tg[1]*60+ +tg[2],text:body,segs:segs&&segs.length?segs.map(s=>({...s})):null});
+  }
+  out.sort((a,b)=>a.t-b.t);
+  for(let i=0;i<out.length;i++){
+    const L=out[i],nxt=i+1<out.length?out[i+1].t:L.t+6,n=[...L.text].length;
+    L.n=n;L.fillEnd=Math.min(nxt-0.12,L.t+Math.max(1.2,n*0.38));
+    if(L.fillEnd<L.t+0.3)L.fillEnd=L.t+0.3;
+    L.end=L.fillEnd+0.5;
+  }
+  return out;
+}
+function lineProgress(L,t){
+  if(t<=L.t)return 0;
+  if(L.segs){
+    let chars=0;
+    for(let i=0;i<L.segs.length;i++){
+      const s=L.segs[i],len=[...s.txt].length,nt=i+1<L.segs.length?L.segs[i+1].t:L.fillEnd;
+      if(t>=nt)chars+=len;else if(t>=s.t){chars+=len*(t-s.t)/Math.max(0.05,nt-s.t);break}else break;
+    }
+    return Math.min(1,chars/L.n);
+  }
+  return Math.min(1,(t-L.t)/(L.fillEnd-L.t));
+}
+
+// 音程列(midi|null)から ノート列 [{t,d,m}] を作る（ボーカル音源からの自動生成用）
+function extractNotes(mid,hop){
+  const n=mid.length,q=new Array(n).fill(null);
+  for(let i=0;i<n;i++){
+    const w=[];for(let k=-2;k<=2;k++){const v=mid[i+k];if(v!=null)w.push(v)}
+    if(w.length>=3){w.sort((a,b)=>a-b);q[i]=Math.round(w[w.length>>1])}
+  }
+  const notes=[];let cur=null,pend=null,pendN=0;
+  const flush=c=>{if(!c)return;const d=(c.e-c.s+1)*hop;if(d>=0.1)notes.push({t:+(c.s*hop).toFixed(3),d:+d.toFixed(3),m:c.m})};
+  for(let i=0;i<n;i++){
+    const v=q[i];
+    if(v==null){if(cur){cur.gap++;if(cur.gap>3){flush(cur);cur=null;pend=null;pendN=0}}continue}
+    if(!cur){cur={m:v,s:i,e:i,gap:0};continue}
+    if(v===cur.m){cur.e=i;cur.gap=0;pend=null;pendN=0;continue}
+    if(pend===v)pendN++;else{pend=v;pendN=1}
+    if(pendN>=4){cur.e=Math.max(cur.s,i-pendN);flush(cur);cur={m:v,s:i-pendN+1,e:i,gap:0};pend=null;pendN=0}
+    else{cur.e=i;cur.gap=0}
+  }
+  flush(cur);
+  const merged=[];
+  for(const nt of notes){
+    const p=merged[merged.length-1];
+    if(p&&p.m===nt.m&&nt.t-(p.t+p.d)<0.1)p.d=+(nt.t+nt.d-p.t).toFixed(3);else merged.push(nt);
+  }
+  return merged;
+}
+
+function stdev(a){if(a.length<2)return 0;const m=a.reduce((s,v)=>s+v,0)/a.length;return Math.sqrt(a.reduce((s,v)=>s+(v-m)*(v-m),0)/a.length)}
+function movAvg(a,w){const o=[];let s=0;const q=[];for(const v of a){q.push(v);s+=v;if(q.length>w)s-=q.shift();o.push(s/q.length)}return o}
+function fillGaps(series){
+  const o=series.slice();let last=-1;
+  for(let i=0;i<o.length;i++){
+    if(o[i]!=null){
+      if(last>=0&&i-last>1)for(let k=last+1;k<i;k++)o[k]=o[last]+(o[i]-o[last])*(k-last)/(i-last);
+      last=i;
+    }
+  }
+  return o.filter(v=>v!=null);
+}
+// ビブラート判定: 4〜8.5Hz・振幅0.2〜1.6半音の周期的な揺れ
+function detectVibrato(series,hop){
+  if(series.length<Math.round(0.6/hop))return false;
+  const tr=movAvg(series,Math.round(0.28/hop)),r=series.map((v,i)=>v-tr[i]);
+  const amp=stdev(r)*Math.SQRT2;
+  let cr=0,sign=0;
+  for(const v of r){const s=v>0.06?1:v<-0.06?-1:0;if(s&&sign&&s!==sign)cr++;if(s)sign=s}
+  const rate=cr/2/(series.length*hop);
+  return cr>=6&&rate>=4&&rate<=8.5&&amp>=0.2&&amp<=1.6;
+}
+function lowerIdx(frames,t){let lo=0,hi=frames.length;while(lo<hi){const m=(lo+hi)>>1;if(frames[m].t<t)lo=m+1;else hi=m}return lo}
+
+// 採点: 音程50 / リズム20 / 安定性15 / 表現力15
+function scoreSong(notes,frames,lines){
+  const hop=0.025,res={pitch:0,rhythm:0,stability:0,expr:0,total:0,hasNotes:notes.length>0,voiced:0};
+  const voicedFrames=frames.filter(f=>f.m!=null);
+  res.voiced=voicedFrames.length;
+  const dbs=voicedFrames.map(f=>20*Math.log10(Math.max(1e-5,f.rms))).sort((a,b)=>a-b);
+  const dyn=dbs.length>20?clamp(((dbs[Math.floor(dbs.length*0.9)]-dbs[Math.floor(dbs.length*0.1)])-4)/12,0,1):0;
+  if(!notes.length){
+    // 音程ガイドなし: 歌詞のタイミングとの一致(リズム)・声の連続性(安定性)・抑揚で評価
+    const iv=(lines||[]).map(l=>[l.t,l.fillEnd]);
+    let agree=0,cnt=0;
+    for(const f of frames){
+      if(!iv.length||f.t<iv[0][0]-0.5||f.t>iv[iv.length-1][1]+0.5)continue;
+      const inL=iv.some(x=>f.t>=x[0]-0.15&&f.t<=x[1]+0.15);cnt++;if(inL===(f.m!=null))agree++;
+    }
+    const rhythm=cnt?agree/cnt:0;
+    let runs=0,okRun=0,len=0,vib=0,vibRuns=0;
+    const flushRun=(arr)=>{if(arr.length*hop>=0.3){okRun+=arr.length}
+      if(arr.length*hop>=0.8){vibRuns++;if(detectVibrato(arr,hop))vib++}};
+    let arr=[];
+    for(const f of frames){if(f.m!=null)arr.push(f.m);else{if(arr.length)flushRun(arr);arr=[]}}
+    if(arr.length)flushRun(arr);
+    const stability=res.voiced?okRun/res.voiced:0;
+    const e=0.5*dyn+0.5*clamp(vib/Math.max(1,vibRuns)/0.3,0,1);
+    res.rhythm=100*rhythm;res.stability=100*stability;res.expr=res.voiced?(45+55*e):0;
+    res.total=0.4*res.rhythm+0.3*res.stability+0.3*res.expr;
+    res.total=100*Math.pow(res.total/100,0.85);
+    return res;
+  }
+  let prevEnd=-Infinity,wSum=0,pSum=0,rList=[],sList=[],longN=0,vibN=0,bendN=0,expTot=0,voiTot=0;
+  for(const n of notes){
+    const i0=lowerIdx(frames,n.t),i1=lowerIdx(frames,n.t+n.d),fr=frames.slice(i0,i1);
+    const expected=Math.max(1,Math.round(n.d/hop));
+    let sum=0,vc=0;const series=[];
+    for(const f of fr){
+      if(f.m!=null){const a=Math.abs(foldDiff(f.m,n.m));sum+=a<=0.6?1:Math.max(0,1-(a-0.6)/1.6);vc++;series.push(foldDiff(f.m,n.m))}
+      else series.push(null);
+    }
+    const sc=Math.min(1,sum/(expected*0.92));
+    wSum+=n.d;pSum+=n.d*sc;expTot+=expected;voiTot+=Math.min(vc,expected);
+    // リズム: 音の出だしのズレ
+    const j0=lowerIdx(frames,Math.max(n.t-0.4,prevEnd-0.05)),j1=lowerIdx(frames,n.t+n.d*0.6);
+    let onset=null;
+    for(let j=j0;j<j1;j++){const f=frames[j];if(f.m!=null&&Math.abs(foldDiff(f.m,n.m))<1.5){onset=f.t;break}}
+    prevEnd=n.t+n.d;
+    if(onset==null)rList.push(0);else{const er=Math.abs(onset-n.t);rList.push(er<=0.12?1:clamp(1-(er-0.12)/0.4,0,1))}
+    // 安定性・ビブラート
+    if(n.d>=0.45&&vc/expected>=0.4){
+      const fg=fillGaps(series),sm=movAvg(fg,8);
+      let first=series.findIndex(v=>v!=null),last=series.length-1;while(last>0&&series[last]==null)last--;
+      let nulls=0;for(let k=first;k<=last;k++)if(series[k]==null)nulls++;
+      const dropout=last>first?nulls/(last-first+1):0;
+      sList.push(clamp(1-stdev(sm)/0.9-dropout*1.2,0,1));
+      if(n.d>=0.7&&vc/expected>=0.7){longN++;if(detectVibrato(fg,hop))vibN++}
+    }
+    // しゃくり: 出だしが低めから目標へ上がる
+    const b0=lowerIdx(frames,n.t-0.3),b1=lowerIdx(frames,n.t+0.05),bf=frames.slice(b0,b1).filter(f=>f.m!=null);
+    if(bf.length>=3&&foldDiff(bf[0].m,n.m)<-0.9&&foldDiff(bf[bf.length-1].m,n.m)>-0.6)bendN++;
+  }
+  const part=clamp(voiTot/Math.max(1,expTot)*1.15,0,1);
+  res.pitch=wSum?100*pSum/wSum:0;
+  res.rhythm=100*rList.reduce((s,v)=>s+v,0)/Math.max(1,rList.length);
+  res.stability=sList.length?100*sList.reduce((s,v)=>s+v,0)/sList.length:60*part;
+  const e=0.35*dyn+0.4*clamp(vibN/Math.max(1,longN)/0.3,0,1)+0.25*clamp(bendN/Math.max(1,notes.length)/0.25,0,1);
+  res.expr=(45+55*e)*part;
+  const raw=0.5*res.pitch+0.2*res.rhythm+0.15*res.stability+0.15*res.expr;
+  res.total=100*Math.pow(raw/100,0.85);
+  return res;
+}
+/*PURE-END*/
+
+/* ---------------------------------------------------------------
+   バックエンド（Firebase / ローカル）
+   --------------------------------------------------------------- */
+function dm(a,b){for(const k in b){const v=b[k];
+  if(v&&typeof v==='object'&&!Array.isArray(v))a[k]=dm(a[k]&&typeof a[k]==='object'&&!Array.isArray(a[k])?a[k]:{},v);else a[k]=v}return a}
+
+class LocalBackend{
+  constructor(){this.kind='local';this.songBC=new BroadcastChannel('kr-songs')}
+  room(code){return new LocalRoom(code)}
+  _songs(){return store.get('songs',{})}
+  onSongs(cb){cb(Object.values(this._songs()));this.songBC.onmessage=()=>cb(Object.values(this._songs()));return()=>{}}
+  async saveSong(s){const m=this._songs();m[s.no]=s;store.set('songs',m);this.songBC.postMessage(1);this._fire()}
+  async deleteSong(no){const m=this._songs();delete m[no];store.set('songs',m);this.songBC.postMessage(1);this._fire()}
+  _fire(){this.songBC.onmessage&&this.songBC.onmessage()}
+  async upload(file,name,onProg){onProg&&onProg(1);return URL.createObjectURL(file)}
+}
+class LocalRoom{
+  constructor(code){this.key='room_'+code;this.bc=new BroadcastChannel('kr-room-'+code);this.cbs=[];this.sigcbs=[]
+    this.bc.onmessage=e=>{const m=e.data;if(m.k==='data')this._emit();else if(m.k==='sig')this.sigcbs.forEach(f=>f(m.m))}}
+  _read(){return store.get(this.key,{})}
+  _emit(){const d=this._read();this.cbs.forEach(f=>f(clean(d)))}
+  onData(cb){this.cbs.push(cb);cb(clean(this._read()));return()=>{this.cbs=this.cbs.filter(f=>f!==cb)}}
+  async patch(o){store.set(this.key,dm(this._read(),clean(o)));this.bc.postMessage({k:'data'});this._emit()}
+  async tx(fn){const d=this._read(),p=fn(clean(d));if(p)await this.patch(p)}
+  sigSend(m){this.bc.postMessage({k:'sig',m:clean(m)})}
+  sigOn(cb){this.sigcbs.push(cb);return()=>{this.sigcbs=this.sigcbs.filter(f=>f!==cb)}}
+  async cleanup(){}
+}
+class FireBackend{
+  constructor(db,storage){this.kind='firebase';this.db=db;this.storage=storage}
+  room(code){return new FireRoom(this.db,code)}
+  onSongs(cb){return this.db.collection('karaoke_songs').onSnapshot(s=>cb(s.docs.map(d=>d.data())),e=>console.warn('songs',e))}
+  async saveSong(s){await this.db.collection('karaoke_songs').doc(s.no).set(clean(s))}
+  async deleteSong(no){await this.db.collection('karaoke_songs').doc(no).delete()}
+  async upload(file,name,onProg){
+    if(!this.storage)throw new Error('storageBucket が未設定です');
+    const ref=this.storage.ref('karaoke/'+Date.now()+'_'+name.replace(/[^\w.\-]/g,'_')),task=ref.put(file);
+    await new Promise((res,rej)=>task.on('state_changed',s=>onProg&&onProg(s.bytesTransferred/s.totalBytes),rej,res));
+    return await ref.getDownloadURL();
+  }
+}
+class FireRoom{
+  constructor(db,code){this.db=db;this.ref=db.collection('karaoke_rooms').doc(code)}
+  onData(cb){return this.ref.onSnapshot(s=>cb(s.exists?s.data():{}),e=>console.warn('room',e))}
+  async patch(o){await this.ref.set(clean(o),{merge:true})}
+  async tx(fn){await this.db.runTransaction(async t=>{const s=await t.get(this.ref),d=s.exists?s.data():{},p=fn(clean(d));if(p)t.set(this.ref,clean(p),{merge:true})})}
+  sigSend(m){this.ref.collection('sig').add({...clean(m),t:Date.now()}).catch(e=>console.warn('sig',e))}
+  sigOn(cb){const st=Date.now()-20000;
+    return this.ref.collection('sig').where('t','>',st).onSnapshot(s=>s.docChanges().forEach(c=>{if(c.type==='added')cb(c.doc.data())}))}
+  async cleanup(){const s=await this.ref.collection('sig').where('t','<',Date.now()-300000).get();s.forEach(d=>d.ref.delete())}
+}
+function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('load '+src));document.head.appendChild(s)})}
+function parseFbConfig(txt){
+  try{const o=JSON.parse(txt);if(o.projectId)return o}catch(e){}
+  const o={};
+  for(const k of['apiKey','authDomain','projectId','storageBucket','messagingSenderId','appId','measurementId']){
+    const m=txt.match(new RegExp('["\']?'+k+'["\']?\\s*:\\s*["\']([^"\']+)["\']'));if(m)o[k]=m[1];
+  }
+  return o.projectId?o:null;
+}
+async function makeFirebase(cfg){
+  const V='10.12.2',B='https://www.gstatic.com/firebasejs/'+V+'/';
+  await loadScript(B+'firebase-app-compat.js');await loadScript(B+'firebase-firestore-compat.js');
+  if(cfg.storageBucket)await loadScript(B+'firebase-storage-compat.js');
+  if(!firebase.apps.length)firebase.initializeApp(cfg);
+  return new FireBackend(firebase.firestore(),cfg.storageBucket?firebase.storage():null);
+}
+function ask(html,onMount){
+  return new Promise(res=>{
+    const m=document.createElement('div');m.className='modal';m.innerHTML='<div class="box">'+html+'</div>';
+    $('#modalRoot').appendChild(m);
+    const close=v=>{m.remove();res(v)};
+    onMount(m,close);
+  });
+}
+async function initBackend(){
+  const cfg=FIREBASE_CONFIG||store.get('fbcfg',null);
+  if(cfg){try{return await makeFirebase(cfg)}catch(e){console.error(e);alert('Firebaseの読み込みに失敗しました。ローカルモードで起動します。\n'+e.message)}}
+  else if(store.get('localmode',false))return new LocalBackend();
+  return await ask(`<h2>Firebase の設定</h2>
+   <p class="mini">予約・マイク接続を別の端末と連携するには Firebase（Firestore）の設定が必要です。Firebaseコンソールの「プロジェクトの設定」にある firebaseConfig を貼り付けてください（この端末に保存されます）。</p>
+   <textarea id="cfgTxt" placeholder='{ apiKey: "...", authDomain: "...", projectId: "...", storageBucket: "...", appId: "..." }'></textarea>
+   <div class="row" style="margin-top:10px"><button class="btn" id="cfgOk" style="flex:1">保存して開始</button><button class="btn gray" id="cfgLocal" style="flex:1">ローカルで試す</button></div>
+   <p class="mini">ローカル: 同じブラウザ内のタブ同士だけで動きます（動作確認用）。</p>`,(m,close)=>{
+    $('#cfgOk',m).onclick=async()=>{const c=parseFbConfig($('#cfgTxt',m).value);if(!c){alert('projectId を含む設定を貼り付けてください');return}
+      store.set('fbcfg',c);try{close(await makeFirebase(c))}catch(e){alert('接続失敗: '+e.message)}};
+    $('#cfgLocal',m).onclick=()=>{store.set('localmode',true);close(new LocalBackend())};
+  });
+}
+function resetBackend(){store.set('fbcfg',null);store.set('localmode',false);location.reload()}
+
+/* ---------------------------------------------------------------
+   曲データ
+   --------------------------------------------------------------- */
+const fmt=t=>{const m=Math.floor(t/60),s=t-m*60;return '['+String(m).padStart(2,'0')+':'+s.toFixed(2).padStart(5,'0')+']'};
+const DEMO=(()=>{
+  const B=0.6,mel=[
+    [[64,1],[67,1],[69,1.5],[67,.5],[64,1],[62,1],[60,2]],
+    [[62,1],[64,1],[67,1.5],[64,.5],[62,1],[60,1],[62,2]],
+    [[67,1],[69,1],[72,1.5],[69,.5],[67,1],[64,1],[67,2]],
+    [[69,1],[67,1],[64,1],[62,1],[60,3],[null,1]]];
+  const verses=[['あたらしい あさが くるよ','ひかりの なかを あるこう','てを ふって えがおで','うたおう いっしょに'],
+                ['うれしい きもち いっぱい','かぜが せなかを おすよ','どこまでも いこう','わらって あるこう']];
+  const notes=[],lrc=[];let beat=4;
+  for(const v of verses)for(let p=0;p<4;p++){
+    lrc.push(fmt(beat*B)+v[p]);
+    for(const [m,d] of mel[p]){if(m!=null)notes.push({t:+(beat*B).toFixed(3),d:+(d*B*0.92).toFixed(3),m});beat+=d}
+  }
+  return{no:'000001',title:'デモソング（あさのうた）',artist:'カラオケ試作',audio:{type:'synth'},mvId:'',lrc:lrc.join('\n'),pitch:notes,dur:+(beat*B+2).toFixed(1),builtin:true,bpm:100};
+})();
+let SONGS={};SONGS[DEMO.no]=DEMO;
+function setSongList(list){const m={};m[DEMO.no]=DEMO;for(const s of list)m[s.no]=s;SONGS=m}
+const songArr=()=>Object.values(SONGS).sort((a,b)=>a.no<b.no?-1:1);
+function ytId(s){if(!s)return'';const m=String(s).match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})/);return m?m[1]:(/^[\w-]{11}$/.test(String(s).trim())?String(s).trim():'')}
+
+/* ---------------------------------------------------------------
+   オーディオエンジン（本体）
+   --------------------------------------------------------------- */
+class Engine{
+  async init(){
+    if(this.ctx)return;
+    const c=this.ctx=new(window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});
+    // 最終段リミッター（150%まで上げても割れない・突然の大音量を抑える）
+    const lim=this.master=c.createDynamicsCompressor();
+    lim.threshold.value=-4;lim.knee.value=0;lim.ratio.value=20;lim.attack.value=0.002;lim.release.value=0.09;
+    lim.connect(c.destination);
+    this.musicGain=c.createGain();this.musicGain.connect(lim);
+    this.sfxGain=c.createGain();this.sfxGain.connect(lim);
+    // マイク: ローカット → 高域を少し丸める → コンプ → 音量
+    const hp=this.micHP=c.createBiquadFilter();hp.type='highpass';hp.frequency.value=90;
+    const sh=c.createBiquadFilter();sh.type='highshelf';sh.frequency.value=6000;sh.gain.value=-4;
+    const cp=this.micComp=c.createDynamicsCompressor();
+    cp.threshold.value=-26;cp.knee.value=14;cp.ratio.value=3.5;cp.attack.value=0.005;cp.release.value=0.2;
+    this.micGain=c.createGain();
+    hp.connect(sh);sh.connect(cp);cp.connect(this.micGain);this.micGain.connect(lim);
+    // エコー: プリディレイ40ms → 暗めの残響 → 3kHz以上カット → 250Hz以下カット（キンキン対策）
+    const pre=c.createDelay(0.2);pre.delayTime.value=0.04;
+    const conv=c.createConvolver();conv.buffer=this.makeIR();
+    const lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=3000;lp.Q.value=0.5;
+    const hp2=c.createBiquadFilter();hp2.type='highpass';hp2.frequency.value=250;
+    this.echoGain=c.createGain();
+    cp.connect(pre);pre.connect(conv);conv.connect(lp);lp.connect(hp2);hp2.connect(this.echoGain);this.echoGain.connect(lim);
+    // 採点用: エコー前の生の声
+    this.analyser=c.createAnalyser();this.analyser.fftSize=2048;this.buf=new Float32Array(2048);
+    this.micNodes=[];
+  }
+  makeIR(){
+    const c=this.ctx,len=Math.floor(c.sampleRate*1.5),b=c.createBuffer(2,len,c.sampleRate);
+    for(let ch=0;ch<2;ch++){const d=b.getChannelData(ch);let lp=0;
+      for(let i=0;i<len;i++){const t=i/len,a=0.55-0.45*t;lp+=((Math.random()*2-1)-lp)*a*0.6;d[i]=lp*Math.pow(1-t,3.2)}}
+    return b;
+  }
+  apply(s){
+    if(!this.ctx)return;const t=this.ctx.currentTime;
+    this.musicGain.gain.setTargetAtTime(s.musicVol/100,t,0.05);
+    this.sfxGain.gain.setTargetAtTime(s.sfxVol/100,t,0.05);
+    this.echoGain.gain.setTargetAtTime(0.12*s.echoVol/100,t,0.05);
+    const mon=this.micLabel==='host'&&!s.monitorHostMic?0:1;
+    this.micGain.gain.setTargetAtTime(mon*s.micVol/100,t,0.05);
+  }
+  setMic(stream,label){
+    this.micNodes.forEach(n=>{try{n.disconnect()}catch(e){}});this.micNodes=[];
+    this.micLabel=label;
+    if(!stream)return;
+    const src=this.ctx.createMediaStreamSource(stream);
+    src.connect(this.analyser);src.connect(this.micHP);this.micNodes.push(src);
+  }
+  tone(f,at,dur,type,vol){
+    const c=this.ctx,o=c.createOscillator(),g=c.createGain();o.type=type||'triangle';o.frequency.value=f;
+    g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(vol||0.2,at+0.01);g.gain.exponentialRampToValueAtTime(0.001,at+dur);
+    o.connect(g);g.connect(this.sfxGain);o.start(at);o.stop(at+dur+0.05);
+  }
+  drumroll(sec){const t=this.ctx.currentTime+0.05;let at=t,gap=0.12;
+    while(at<t+sec){this.tone(110+Math.random()*30,at,0.09,'square',0.12);at+=gap;gap=Math.max(0.035,gap*0.93)}}
+  fanfare(hi){const t=this.ctx.currentTime+0.05,ch=hi?[523,659,784,1047,1319]:[392,494,587,784];
+    ch.forEach((f,i)=>this.tone(f,t+i*0.09,hi?1.4:0.9,'triangle',0.16));}
+}
+let ytReadyP=null;
+function loadYTApi(){if(ytReadyP)return ytReadyP;
+  ytReadyP=new Promise(res=>{if(window.YT&&YT.Player)return res();window.onYouTubeIframeAPIReady=res;
+    const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';document.head.appendChild(s)});return ytReadyP}
+
+class Player{
+  constructor(engine){this.e=engine;this.kind=null;this.onended=null}
+  async load(song,st){
+    this.stop();this.song=song;const a=song.audio||{type:'synth'};this.kind=a.type;this.ended=false;this.direct=false;
+    this.vol=st.musicVol;const wrap=$('#mvWrap');
+    wrap.innerHTML='<div id="ytHost"></div>';wrap.className='off';
+    if(a.type==='file')await this.loadFile(a.url,st);
+    else if(a.type==='yt')await this.loadYT(ytId(a.ytId||a.url),st,false,st.mv);
+    if(a.type!=='yt'&&song.mvId&&st.mv)this.mv=await this.loadYT(song.mvId,st,true,true,true);
+  }
+  loadFile(url){
+    return new Promise((res,rej)=>{
+      const mk=cors=>{const el=new Audio();if(cors)el.crossOrigin='anonymous';el.preload='auto';el.src=url;return el};
+      let el=mk(true),tried=false;
+      const ok=()=>{this.el=el;
+        if(!this.direct){try{this.srcNode=this.e.ctx.createMediaElementSource(el);this.srcNode.connect(this.e.musicGain)}catch(e){}}
+        el.onended=()=>this.fin();res()};
+      el.addEventListener('canplay',ok,{once:true});
+      el.addEventListener('error',()=>{if(!tried){tried=true;this.direct=true;el=mk(false);   // CORS不可: 音量は100%まで
+        el.addEventListener('canplay',ok,{once:true});el.addEventListener('error',()=>rej(new Error('音源を読み込めません')),{once:true})}
+        else rej(new Error('音源を読み込めません'))},{once:true});
+      setTimeout(()=>rej(new Error('音源の読み込みがタイムアウトしました')),20000);
+    });
+  }
+  async loadYT(id,st,muted,showMv,isMvOnly){
+    if(!id)throw new Error('YouTube の動画IDがありません');
+    await loadYTApi();const wrap=$('#mvWrap');
+    wrap.className=showMv?'':'mini';if(muted&&!showMv)wrap.className='off';
+    return await new Promise((res,rej)=>{
+      const p=new YT.Player('ytHost',{videoId:id,width:'100%',height:'100%',
+        playerVars:{controls:0,disablekb:1,fs:0,modestbranding:1,rel:0,playsinline:1,iv_load_policy:3},
+        events:{onReady:()=>{if(muted){p.mute()}else p.setVolume(Math.min(100,st.musicVol));
+            if(isMvOnly)this.mvp=p;else this.yt=p;res(p)},
+          onStateChange:e=>{if(e.data===0&&!isMvOnly)this.fin()},
+          onError:()=>rej(new Error('YouTube を再生できません（埋め込み不可の動画かもしれません）'))}});
+      setTimeout(()=>rej(new Error('YouTube の読み込みがタイムアウトしました')),20000);
+    });
+  }
+  fin(){if(this.ended)return;this.ended=true;this.onended&&this.onended()}
+  setVol(st){this.vol=st.musicVol;
+    if(this.el&&this.direct)this.el.volume=Math.min(1,st.musicVol/100);
+    if(this.yt)try{this.yt.setVolume(Math.min(100,st.musicVol))}catch(e){}}
+  play(){
+    const c=this.e.ctx;this.playing=true;
+    if(this.kind==='synth'){this.t0=c.currentTime+0.2;this.scheduleSynth()}
+    if(this.el){this.el.play().catch(e=>console.warn(e));if(this.direct)this.el.volume=Math.min(1,this.vol/100)}
+    if(this.yt)this.yt.playVideo();
+    if(this.mvp)this.mvp.playVideo();
+  }
+  pause(){this.playing=false;if(this.el)this.el.pause();if(this.yt)this.yt.pauseVideo();if(this.mvp)this.mvp.pauseVideo();if(this.kind==='synth')this.e.ctx.suspend()}
+  resume(){this.playing=true;if(this.el)this.el.play();if(this.yt)this.yt.playVideo();if(this.mvp)this.mvp.playVideo();if(this.kind==='synth')this.e.ctx.resume()}
+  stop(){
+    this.playing=false;this.ended=true;this.t0=null;
+    try{if(this.el){this.el.pause();this.el.src=''}}catch(e){}
+    try{if(this.yt)this.yt.destroy()}catch(e){}try{if(this.mvp)this.mvp.destroy()}catch(e){}
+    try{this.srcNode&&this.srcNode.disconnect()}catch(e){}
+    (this.synthNodes||[]).forEach(n=>{try{n.stop()}catch(e){}});this.synthNodes=[];
+    this.el=this.yt=this.mvp=this.srcNode=null;
+    if(this.e.ctx&&this.e.ctx.state==='suspended')this.e.ctx.resume();
+  }
+  time(){
+    if(this.kind==='synth'&&this.t0!=null){const t=this.e.ctx.currentTime-this.t0;
+      if(t>this.song.dur&&!this.ended)this.fin();return t}
+    if(this.el)return this.el.currentTime;
+    if(this.yt)try{return this.yt.getCurrentTime()}catch(e){}
+    return 0;
+  }
+  dur(){if(this.kind==='synth')return this.song.dur;if(this.el&&isFinite(this.el.duration))return this.el.duration;
+    if(this.yt)try{return this.yt.getDuration()}catch(e){}return this.song.dur||0}
+  scheduleSynth(){ // デモ曲のオケ: ベース+和音+クリック
+    const c=this.e.ctx,t0=this.t0,B=0.6,song=this.song;this.synthNodes=[];
+    const chords=[[48,64,67],[45,60,64],[41,57,60],[43,59,62]];
+    const mk=(f,at,dur,type,vol)=>{const o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.value=f;
+      g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(vol,at+0.02);g.gain.exponentialRampToValueAtTime(0.001,at+dur);
+      o.connect(g);g.connect(this.e.musicGain);o.start(at);o.stop(at+dur+0.05);this.synthNodes.push(o)};
+    const mtof=m=>440*Math.pow(2,(m-69)/12);
+    const beats=Math.ceil(song.dur/B);
+    for(let b=0;b<beats;b++){
+      const at=t0+b*B,ch=chords[Math.floor(b/4)%4];
+      if(b%2===0)mk(mtof(ch[0]),at,B*1.8,'triangle',0.28);
+      if(b%4===0){mk(mtof(ch[1]),at,B*3.8,'sine',0.07);mk(mtof(ch[2]),at,B*3.8,'sine',0.07)}
+      mk(b%2?420:300,at,0.06,'square',b%2?0.025:0.04);
+    }
+  }
+}
+
+/* ---------------------------------------------------------------
+   本体
+   --------------------------------------------------------------- */
+const Host={
+  R:{},S:null,settings:{...DEFAULT_SETTINGS},engine:new Engine(),started:false,lastCmd:null,frames:[],busy:false,
+  async main(backend){
+    document.body.classList.add('host');$('#host').classList.remove('hidden');
+    let code=store.get('code',null);if(!code){code=String(1000+Math.floor(Math.random()*9000));store.set('code',code)}
+    this.code=code;$('#hCode').textContent=code;$('#idleCode').textContent=code;
+    $('#idleUrl').textContent='リモコン: '+location.origin+location.pathname.replace(/index\.html$/,'').replace(/[!！]$/,'')+'　／ マイク端末: 末尾に ?mic';
+    this.room=backend.room(code);
+    this.player=new Player(this.engine);
+    backend.onSongs(l=>{setSongList(l)});
+    this.firstSnap=true;
+    this.room.onData(d=>this.onData(d));
+    this.room.cleanup&&this.room.cleanup();
+    this.room.patch({hostSeen:Date.now()});
+    setInterval(()=>this.room.patch({hostSeen:Date.now()}),5000);
+    setInterval(()=>$('#hClock').textContent=new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'}),1000);
+    $('#hGear').onclick=()=>this.changeCode();
+    $('#startBtn').onclick=()=>this.start();
+    this.room.sigOn(m=>this.onSig(m));
+    this.drawLoop();
+  },
+  async start(){
+    await this.engine.init();await this.engine.ctx.resume();this.started=true;$('#startOv').classList.add('hidden');
+    this.engine.apply(this.settings);
+    if(this.remoteMic&&this.settings.micSource!=='host')this.pickMic();
+    else if(this.settings.micSource!=='remote')this.useHostMic();
+    this.tickTimer=setInterval(()=>this.tick(),25);
+    this.maybeStartNext();
+  },
+  async useHostMic(){
+    try{const s=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:false,autoGainControl:false}});
+      this.hostStream=s;if(!this.remoteMic){this.engine.setMic(s,'host');this.engine.apply(this.settings)}}catch(e){console.warn('host mic',e)}
+  },
+  onData(d){
+    this.R=d;
+    const st=dm({...DEFAULT_SETTINGS},d.settings||{});
+    const micChanged=st.micSource!==this.settings.micSource;
+    this.settings=st;
+    if(this.started){this.engine.apply(st);this.player.setVol(st);if(micChanged)this.pickMic()}
+    $('#iEcho').classList.toggle('on',st.echoVol>0);$('#iMv').classList.toggle('on',!!st.mv);$('#iSc').classList.toggle('on',!!st.scoring);
+    $('#hNext').innerHTML=this.nextHtml();
+    $('#idleQ').innerHTML=(d.queue||[]).length?'予約 '+(d.queue||[]).length+'曲　次: '+esc((d.queue[0]||{}).title):'予約はまだありません';
+    $('#hCnt').textContent=(d.queue||[]).length?'予約 '+d.queue.length+'曲':'';
+    if(this.firstSnap){this.firstSnap=false;this.lastCmd=d.cmd&&d.cmd.id}
+    else if(d.cmd&&d.cmd.id!==this.lastCmd){this.lastCmd=d.cmd.id;this.exec(d.cmd)}
+    this.maybeStartNext();
+  },
+  nextHtml(){const q=this.R.queue||[];const list=(this.S?q:q.slice(1));
+    return list.length?'<b>NEXT</b>'+list.slice(0,3).map((x,i)=>(i+1)+'. '+esc(x.title)).join('　'):'<b>NEXT</b>予約なし'},
+  pickMic(){
+    if(!this.started)return;
+    const src=this.settings.micSource;
+    if(src==='remote'||(src==='auto'&&this.remoteMic)){if(this.remoteMic)this.engine.setMic(this.remoteMic,'remote')}
+    else if(this.hostStream)this.engine.setMic(this.hostStream,'host');
+    else this.useHostMic();
+    this.engine.apply(this.settings);
+  },
+  async onSig(m){
+    if(m.to!=='host'||m.from!=='mic')return;
+    if(m.type==='offer'){
+      if(this.pc){try{this.pc.close()}catch(e){}}
+      const pc=this.pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});this.pendC=[];
+      pc.ontrack=e=>{const stream=e.streams[0]||new MediaStream([e.track]);
+        const a=new Audio();a.srcObject=stream;a.muted=true;a.play().catch(()=>{}); // Chrome: WebAudioに流すために必要
+        this.remoteMic=stream;$('#iMic').classList.add('on');if(this.settings.micSource!=='host')this.pickMic()};
+      pc.onicecandidate=e=>{if(e.candidate)this.room.sigSend({to:'mic',from:'host',type:'cand',data:e.candidate.toJSON()})};
+      pc.onconnectionstatechange=()=>{if(['failed','closed','disconnected'].includes(pc.connectionState)&&this.pc===pc){
+        this.remoteMic=null;$('#iMic').classList.remove('on');if(this.hostStream)this.pickMic()}};
+      await pc.setRemoteDescription(m.data);
+      for(const c of this.pendC)pc.addIceCandidate(c).catch(()=>{});this.pendC=[];
+      const ans=await pc.createAnswer();await pc.setLocalDescription(ans);
+      this.room.sigSend({to:'mic',from:'host',type:'answer',data:{type:ans.type,sdp:ans.sdp}});
+    }else if(m.type==='cand'&&this.pc){
+      if(this.pc.remoteDescription)this.pc.addIceCandidate(m.data).catch(()=>{});else this.pendC.push(m.data);
+    }
+  },
+  exec(c){
+    if(c.type==='skip'){if(this.S)this.finish(false);else if(this.resTimer){clearTimeout(this.resTimer);this.afterResult()}}
+    else if(c.type==='pause'&&this.S){this.player.pause();this.S.paused=true;this.publish()}
+    else if(c.type==='resume'&&this.S){this.player.resume();this.S.paused=false;this.publish()}
+  },
+  async maybeStartNext(){
+    if(!this.started||this.S||this.busy||this.resTimer)return;
+    const q=this.R.queue||[];if(!q.length)return;
+    this.busy=true;const e=q[0];
+    await this.room.tx(d=>({queue:(d.queue||[]).filter(x=>x.id!==e.id)}));
+    try{await this.begin(e)}catch(err){console.error(err);this.toast('再生できません: '+err.message);this.S=null;this.showIdle();await sleep(2500)}
+    this.busy=false;this.maybeStartNext();
+  },
+  toast(t){const el=$('#idleQ');el.textContent=t;el.style.color='#ff9db6'},
+  async begin(e){
+    const song=SONGS[e.no];if(!song)throw new Error('曲 '+e.no+' が見つかりません');
+    const st=this.settings;
+    this.S={song,entry:e,lines:parseLrc(song.lrc),notes:(song.pitch||[]).map(n=>({...n,hits:[]})),paused:false,trail:[],live:0};
+    this.frames=[];
+    $('#hNo').textContent='No.'+song.no;$('#hTitle').textContent=song.title;$('#hArtist').textContent=song.artist||'';
+    $('#hIdle').classList.add('hidden');$('#hRes').classList.add('hidden');
+    this.setLines(0);
+    this.engine.apply(st);
+    this.player.onended=()=>this.finish(true);
+    await this.player.load(song,st);
+    this.S.range=this.pitchRange();
+    this.player.play();this.publish();
+    if(this.pubT)clearInterval(this.pubT);this.pubT=setInterval(()=>this.publish(),1000);
+  },
+  pitchRange(){const ns=this.S.notes;if(!ns.length)return[55,76];let lo=Math.min(...ns.map(n=>n.m)),hi=Math.max(...ns.map(n=>n.m));
+    if(hi-lo<12){const c=(hi+lo)/2;lo=c-6;hi=c+6}return[lo-2,hi+2]},
+  publish(extra){
+    const S=this.S;
+    this.room.patch({now:{status:extra&&extra.status||(S?(S.paused?'paused':'playing'):'idle'),no:S?S.song.no:'',title:S?S.song.title:'',artist:S?S.song.artist||'':'',
+      pos:S?+this.player.time().toFixed(1):0,dur:S?+(this.player.dur()||0).toFixed(1):0,score:extra&&extra.score||null,t:Date.now()}});
+  },
+  showIdle(){$('#hIdle').classList.remove('hidden');$('#hRes').classList.add('hidden');$('#mvWrap').className='off';
+    $('#hNo').textContent='No.------';$('#hTitle').textContent='---';$('#hArtist').textContent='';
+    $('#ly0').innerHTML=$('#ly1').innerHTML='';$('#dots').classList.add('hidden');
+    $('#idleQ').style.color='';$('#hMeter i').style.width='0';this.publish({status:'idle'})},
+  async finish(natural){
+    const S=this.S;if(!S)return;this.S=null;clearInterval(this.pubT);
+    this.player.onended=null;const frames=this.frames;this.player.stop();
+    const sc=this.settings.scoring&&natural&&frames.filter(f=>f.m!=null).length>40;
+    if(!sc){this.showIdle();this.maybeStartNext();return}
+    const r=scoreSong(S.notes,frames,S.lines);
+    this.showResult(S,r);
+  },
+  async showResult(S,r){
+    $('#mvWrap').className='off';
+    const rs=$('#hRes');rs.classList.remove('hidden');
+    $('#resWho').textContent=S.song.title+(S.entry.by?'　'+S.entry.by:'');
+    $('#resRank').textContent='';$('#resCmt').textContent='';$('#bars').innerHTML='';
+    const eng=this.engine;eng.ctx.resume();eng.drumroll(2.3);
+    const num=$('#resNum');const t0=performance.now();
+    this.drawRadar([0,0,0,0]);
+    await new Promise(res=>{const f=()=>{const p=(performance.now()-t0)/2300;
+      if(p<1){num.innerHTML=(Math.random()*100).toFixed(2).replace('.','<small>.')+'点</small>';requestAnimationFrame(f)}else res()};f()});
+    const tot=Math.round(r.total*100)/100,[ip,fp]=tot.toFixed(2).split('.');
+    num.innerHTML=ip+'<small>.'+fp+'点</small>';
+    const rk=tot>=95?['SSS','神すぎる！']:tot>=90?['S','プロ級です！']:tot>=85?['A+','とても上手！']:tot>=80?['A','お見事！']:
+      tot>=70?['B','いい感じ！']:tot>=60?['C','もうひといき！']:['D','また歌おう！'];
+    $('#resRank').textContent='RANK '+rk[0];$('#resCmt').textContent=rk[1];
+    eng.fanfare(tot>=85);
+    const items=[['音程',r.pitch],['リズム',r.rhythm],['安定性',r.stability],['表現力',r.expr]];
+    $('#bars').innerHTML=(r.hasNotes?'':'<div style="font-size:2.2vh;color:#ffd23f">※音程データなしの曲（音程は採点外）</div>')+
+      items.map(x=>`<div><span>${x[0]}</span><em><i></i></em><b>${Math.round(x[1])}</b></div>`).join('');
+    requestAnimationFrame(()=>[...document.querySelectorAll('#bars em i')].forEach((el,i)=>el.style.width=clamp(items[i][1],0,100)+'%'));
+    this.drawRadar(items.map(x=>x[1]/100));
+    this.publish({status:'result',score:{total:tot,pitch:Math.round(r.pitch),rhythm:Math.round(r.rhythm),stability:Math.round(r.stability),expr:Math.round(r.expr),rank:rk[0]}});
+    this.resTimer=setTimeout(()=>this.afterResult(),14000);
+  },
+  afterResult(){clearTimeout(this.resTimer);this.resTimer=null;this.showIdle();this.maybeStartNext()},
+  drawRadar(v){
+    const cv=$('#radar'),g=cv.getContext('2d'),W=cv.width,c=W/2,R=W*0.27;g.clearRect(0,0,W,W);
+    g.strokeStyle='#5c88ee';g.fillStyle='#cfe4ff';g.font='bold 24px sans-serif';g.textAlign='center';g.textBaseline='middle';
+    const lab=['音程','リズム','安定性','表現力'];
+    for(let k=1;k<=4;k++){g.beginPath();for(let i=0;i<4;i++){const a=-Math.PI/2+i*Math.PI/2,r=R*k/4;g.lineTo(c+Math.cos(a)*r,c+Math.sin(a)*r)}g.closePath();g.stroke()}
+    for(let i=0;i<4;i++){const a=-Math.PI/2+i*Math.PI/2;g.beginPath();g.moveTo(c,c);g.lineTo(c+Math.cos(a)*R,c+Math.sin(a)*R);g.stroke();
+      g.fillText(lab[i],c+Math.cos(a)*(R+(i%2?52:30)),c+Math.sin(a)*(R+30))}
+    g.beginPath();v.forEach((x,i)=>{const a=-Math.PI/2+i*Math.PI/2,r=R*clamp(x,0,1);g.lineTo(c+Math.cos(a)*r,c+Math.sin(a)*r)});
+    g.closePath();g.fillStyle='rgba(255,210,63,.45)';g.fill();g.strokeStyle='#ffd23f';g.lineWidth=3;g.stroke();g.lineWidth=1;
+  },
+  /* ---- 25msごとのマイク解析 ---- */
+  tick(){
+    const S=this.S;if(!S||S.paused||!this.engine.micNodes.length)return;
+    const e=this.engine;e.analyser.getFloatTimeDomainData(e.buf);
+    const p=detectPitch(e.buf,e.ctx.sampleRate);
+    const t=this.player.time()-this.settings.latency/1000;
+    const f={t,m:p.midi,rms:p.rms};this.frames.push(f);
+    if(S.trail)S.trail.push(f);
+    // ライブ表示
+    const n=S.notes.find(n=>t>=n.t&&t<=n.t+n.d);
+    if(n){const ok=p.midi!=null&&Math.abs(foldDiff(p.midi,n.m))<0.75;S.live+=((ok?1:0)-S.live)*0.08;
+      if(ok){const h=n.hits[n.hits.length-1];if(h&&t-h[1]<0.08)h[1]=t;else n.hits.push([t,t])}}
+    $('#hMeter i').style.width=Math.round(S.live*100)+'%';
+    if(S.trail.length>200)S.trail.shift();
+  },
+  /* ---- 画面描画 ---- */
+  setLines(page){this.page=page;},
+  drawLoop(){
+    const loop=()=>{requestAnimationFrame(loop);const S=this.S;if(!S)return;
+      const t=this.player.time()||0;
+      this.drawLyrics(S,t);this.drawPitch(S,t)};
+    loop();
+  },
+  drawLyrics(S,t){
+    const L=S.lines,dots=$('#dots');
+    if(!L.length){$('#ly0').innerHTML='<span class="b">♪</span>';$('#ly1').innerHTML='';dots.classList.add('hidden');return}
+    let cur=L.findIndex(l=>l.end>t-0.2);if(cur<0)cur=L.length-1;
+    const pg=Math.floor(cur/2),show=[L[pg*2],L[pg*2+1]];
+    if(this.shownPg!==pg||this.shownSong!==S){this.shownPg=pg;this.shownSong=S;
+      show.forEach((l,i)=>{$('#ly'+i).innerHTML=l?`<span class="b">${esc(l.text)}</span><span class="f">${esc(l.text)}</span>`:''})}
+    show.forEach((l,i)=>{const f=$('#ly'+i+' .f');if(f&&l)f.style.clipPath=`inset(0 ${100-100*lineProgress(l,t)}% 0 0)`});
+    // 歌い出しカウントダウン
+    const nx=L.find(l=>l.t>t-0.05);let cd=null;
+    if(nx&&nx.t-t<=3.6){const prev=L[L.indexOf(nx)-1];if(!prev||nx.t-prev.end>2.5)cd=nx.t-t}
+    if(cd!=null&&cd>0){dots.classList.remove('hidden');
+      const idx=L.indexOf(nx),slot=idx%2===0?'ly0':'ly1';dots.style.left=(idx%2===0?9:20)+'vw';dots.style.top=(idx%2===0?-5:9)+'vh';
+      [...dots.children].forEach((d,i)=>d.style.visibility=(i<Math.ceil(cd)?'visible':'hidden'))}
+    else dots.classList.add('hidden');
+  },
+  drawPitch(S,t){
+    const cv=$('#pitchCv'),W=cv.clientWidth,H=cv.clientHeight,dpr=Math.min(2,devicePixelRatio||1);
+    if(cv.width!==W*dpr||cv.height!==H*dpr){cv.width=W*dpr;cv.height=H*dpr}
+    const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
+    const [lo,hi]=S.range||[55,76],ph=W*0.22,span=6,pre=1.4,sx=W/span;
+    const X=tm=>ph+(tm-t)*sx,Y=m=>H-(m-lo)/(hi-lo)*H*0.92-H*0.04;
+    g.strokeStyle='rgba(140,190,255,.15)';g.lineWidth=1;
+    for(let m=Math.ceil(lo);m<=hi;m++){if(m%12===0||m%12===5||m%12===7){g.beginPath();g.moveTo(0,Y(m));g.lineTo(W,Y(m));g.stroke()}}
+    const bh=Math.max(10,H/(hi-lo)*0.8);
+    for(const n of S.notes){
+      if(n.t+n.d<t-pre||n.t>t+span-pre)continue;
+      const x=X(n.t),w=Math.max(6,n.d*sx),y=Y(n.m)-bh/2;
+      g.fillStyle='rgba(70,140,255,.85)';rr(g,x,y,w,bh,bh/2);g.fill();
+      g.strokeStyle='rgba(255,255,255,.7)';g.lineWidth=2;rr(g,x,y,w,bh,bh/2);g.stroke();
+      g.fillStyle='#ffe45c';
+      for(const h of n.hits){const x0=X(h[0]),x1=X(h[1]);if(x1>x0){rr(g,x0,y+2,Math.max(4,x1-x0),bh-4,(bh-4)/2);g.fill()}}
+    }
+    // 自分の声のライン
+    g.strokeStyle='#ff5d9e';g.lineWidth=Math.max(3,H*0.012);g.lineCap='round';g.lineJoin='round';
+    let prevY=null;g.beginPath();let started=false;
+    const base=(lo+hi)/2;
+    for(const f of S.trail||[]){
+      if(f.m==null||f.t<t-pre){started=false;continue}
+      const tg=S.notes.find(n=>f.t>=n.t-0.05&&f.t<=n.t+n.d+0.05);
+      const ref=tg?tg.m:(prevY!=null?prevY:base);
+      let m=f.m;m+=12*Math.round((ref-m)/12);prevY=m;
+      const x=X(f.t),y=Y(clamp(m,lo-3,hi+3));
+      if(!started){g.moveTo(x,y);started=true}else g.lineTo(x,y);
+    }
+    g.stroke();
+    g.strokeStyle='rgba(255,255,255,.9)';g.lineWidth=2;g.beginPath();g.moveTo(ph,0);g.lineTo(ph,H);g.stroke();
+  },
+  async changeCode(){
+    const v=await ask(`<h2>接続番号を変更</h2><input id="nc" inputmode="numeric" maxlength="6" value="${this.code}">
+      <p class="mini">4〜6桁の数字。リモコン・マイク端末は新しい番号を入れ直してください。</p>
+      <div class="row"><button class="btn" id="ok" style="flex:1">保存</button><button class="btn gray" id="cx" style="flex:1">キャンセル</button></div>
+      <button class="btn gray sm" id="rst" style="margin-top:10px">Firebase設定をリセット</button>`,(m,close)=>{
+      $('#ok',m).onclick=()=>close($('#nc',m).value.trim());$('#cx',m).onclick=()=>close(null);$('#rst',m).onclick=()=>resetBackend()});
+    if(v&&/^\d{4,6}$/.test(v)){store.set('code',v);location.reload()}
+  }
+};
+
+/* ---------------------------------------------------------------
+   マイク端末（リモコンからも使う）
+   --------------------------------------------------------------- */
+const MicClient={on:false,
+  async start(room,onState){
+    this.room=room;this.onState=onState||(()=>{});
+    this.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:false,autoGainControl:false,channelCount:1}});
+    this.on=true;this.unsub=room.sigOn(m=>this.onSig(m));
+    const ctx=this.ctx=new(window.AudioContext||window.webkitAudioContext)(),src=ctx.createMediaStreamSource(this.stream),an=ctx.createAnalyser();
+    an.fftSize=512;src.connect(an);const buf=new Uint8Array(an.fftSize);
+    this.meter=setInterval(()=>{an.getByteTimeDomainData(buf);let mx=0;for(const v of buf)mx=Math.max(mx,Math.abs(v-128));this.level=mx/128;this.onState('level')},80);
+    await this.connect();
+  },
+  async connect(){
+    if(this.pc){try{this.pc.close()}catch(e){}}
+    const pc=this.pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});this.pendC=[];
+    this.stream.getTracks().forEach(t=>pc.addTrack(t,this.stream));
+    pc.onicecandidate=e=>{if(e.candidate)this.room.sigSend({to:'host',from:'mic',type:'cand',data:e.candidate.toJSON()})};
+    pc.onconnectionstatechange=()=>{this.state=pc.connectionState;this.onState('conn');
+      if(this.on&&this.pc===pc&&['failed','disconnected'].includes(pc.connectionState)){setTimeout(()=>{if(this.on&&this.pc===pc)this.connect()},3000)}};
+    const off=await pc.createOffer();await pc.setLocalDescription(off);
+    this.room.sigSend({to:'host',from:'mic',type:'offer',data:{type:off.type,sdp:off.sdp}});
+    clearTimeout(this.retry);this.retry=setTimeout(()=>{if(this.on&&this.pc===pc&&pc.connectionState!=='connected')this.connect()},8000);
+  },
+  async onSig(m){
+    if(m.to!=='mic'||m.from!=='host')return;const pc=this.pc;if(!pc)return;
+    if(m.type==='answer'&&pc.signalingState==='have-local-offer'){
+      await pc.setRemoteDescription(m.data);for(const c of this.pendC)pc.addIceCandidate(c).catch(()=>{});this.pendC=[]}
+    else if(m.type==='cand'){if(pc.remoteDescription)pc.addIceCandidate(m.data).catch(()=>{});else this.pendC.push(m.data)}
+  },
+  stop(){this.on=false;clearInterval(this.meter);clearTimeout(this.retry);try{this.unsub&&this.unsub()}catch(e){}
+    try{this.pc&&this.pc.close()}catch(e){}try{this.stream&&this.stream.getTracks().forEach(t=>t.stop())}catch(e){}
+    try{this.ctx&&this.ctx.close()}catch(e){}this.pc=null;this.onState&&this.onState('conn')}
+};
+async function askCode(def){
+  return await ask(`<h2>本体の接続番号</h2><p class="mini">テレビ（本体）に表示されている番号を入力してください。</p>
+    <input id="cc" inputmode="numeric" maxlength="6" value="${esc(def||'')}" placeholder="例: 4821">
+    <button class="btn big pink" id="ok" style="margin-top:12px">接続</button>`,(m,close)=>{
+    const go=()=>{const v=$('#cc',m).value.trim();if(/^\d{4,6}$/.test(v))close(v);else alert('4〜6桁の数字を入れてください')};
+    $('#ok',m).onclick=go;$('#cc',m).onkeydown=e=>{if(e.key==='Enter')go()};setTimeout(()=>$('#cc',m).focus(),50)});
+}
+async function micMain(backend){
+  $('#micdev').classList.remove('hidden');
+  let code=store.get('code_remote',null)||await askCode('');store.set('code_remote',code);$('#mCodeBtn').textContent='接続番号 '+code;
+  const room=backend.room(code);
+  $('#mCodeBtn').onclick=async()=>{const c=await askCode(code);if(c){store.set('code_remote',c);location.reload()}};
+  const btn=$('#micBtn');
+  MicClient.onState=k=>{
+    if(k==='level')$('#mLvl').style.width=Math.round(clamp(MicClient.level*140,0,100))+'%';
+    else{const s=MicClient.state;const st=$('#mStat');st.textContent=!MicClient.on?'未接続':s==='connected'?'本体に接続中':'接続中…';st.className='chip '+(s==='connected'&&MicClient.on?'ok':'ng')}};
+  btn.onclick=async()=>{
+    if(MicClient.on){MicClient.stop();btn.className='';btn.innerHTML='マイク<br>OFF';return}
+    try{await MicClient.start(room,MicClient.onState);btn.className='on';btn.innerHTML='マイク<br>ON'}catch(e){alert('マイクを使えません: '+e.message)}};
+}
+
+/* ---------------------------------------------------------------
+   リモコン
+   --------------------------------------------------------------- */
+const Remote={tab:'reserve',num:'',R:{},q:'',reg:null,
+  async main(backend){
+    this.backend=backend;$('#remote').classList.remove('hidden');
+    let code=store.get('code_remote',null)||await askCode('');store.set('code_remote',code);this.code=code;
+    $('#rCodeBtn').textContent='接続番号 '+code;$('#rCodeBtn').onclick=async()=>{const c=await askCode(this.code);if(c){store.set('code_remote',c);location.reload()}};
+    this.room=backend.room(code);
+    this.room.onData(d=>{this.R=d;this.status();if(this.tab!=='set'&&this.tab!=='reg'&&!this.typing())this.render()});
+    backend.onSongs(l=>{setSongList(l);if(this.tab==='search'||this.tab==='reserve'||this.tab==='reg')if(!this.typing())this.render()});
+    setInterval(()=>this.status(),3000);
+    document.querySelectorAll('#rTabs button').forEach(b=>b.onclick=()=>{this.tab=b.dataset.t;this.render()});
+    this.render();
+  },
+  typing(){const a=document.activeElement;return a&&['INPUT','TEXTAREA','SELECT'].includes(a.tagName)},
+  alive(){return this.R.hostSeen&&Date.now()-this.R.hostSeen<15000},
+  status(){const s=$('#rStat');s.textContent=this.alive()?'本体に接続中':'本体が見つかりません';s.className='chip '+(this.alive()?'ok':'ng')},
+  cmd(type,val){this.room.patch({cmd:{id:uid(),type,val:val==null?null:val,t:Date.now()}})},
+  set(k,v){this.room.patch({settings:{[k]:v}})},
+  st(){return dm({...DEFAULT_SETTINGS},this.R.settings||{})},
+  reserve(no){const s=SONGS[no];if(!s){alert('その番号の曲はありません');return}
+    this.room.tx(d=>({queue:[...(d.queue||[]),{id:uid(),no:s.no,title:s.title,artist:s.artist||'',t:Date.now()}]}));this.num='';this.flash('予約しました: '+s.title)},
+  flash(t){const e=document.createElement('div');e.textContent=t;e.style.cssText='position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#1fbf7a;color:#022;padding:10px 18px;border-radius:20px;z-index:99;font-weight:700';
+    document.body.appendChild(e);setTimeout(()=>e.remove(),1600);this.render()},
+  render(){
+    const b=$('#rBody');document.querySelectorAll('#rTabs button').forEach(x=>x.classList.toggle('on',x.dataset.t===this.tab));
+    const sc=b.scrollTop;b.innerHTML=this['t_'+this.tab]();b.scrollTop=sc;this.bind(b)},
+  nowCard(){const n=this.R.now||{};
+    const stt={playing:'演奏中',paused:'一時停止',result:'採点結果',idle:'待機中'}[n.status]||'待機中';
+    return `<div class="card"><h3>${stt}</h3>${n.no?`<b>${esc(n.title)}</b><br><small class="mini">${esc(n.artist)}　${Math.floor(n.pos/60)}:${String(Math.floor(n.pos%60)).padStart(2,'0')} / ${Math.floor(n.dur/60)}:${String(Math.floor(n.dur%60)).padStart(2,'0')}</small>`:'<span class="mini">曲を予約してください</span>'}
+      ${n.status==='result'&&n.score?`<div style="font-size:30px;font-weight:900;color:#ffd23f;margin-top:6px">${n.score.total.toFixed(2)}点 <small style="font-size:16px">RANK ${n.score.rank}</small></div>
+      <div class="mini">音程${n.score.pitch} / リズム${n.score.rhythm} / 安定性${n.score.stability} / 表現力${n.score.expr}</div>`:''}</div>`},
+  queueCard(){const q=this.R.queue||[];
+    return `<div class="card"><h3>予約リスト（${q.length}曲）</h3>${q.length?q.map((x,i)=>`<div class="item"><span>${i+1}</span><div class="m"><b>${esc(x.title)}</b><small>${esc(x.artist)}　No.${esc(x.no)}</small></div>
+      ${i>0?`<button class="btn sm gray" data-act="top" data-id="${x.id}">先頭へ</button>`:''}<button class="btn sm pink" data-act="del" data-id="${x.id}">取消</button></div>`).join(''):'<div class="mini">なし</div>'}</div>`},
+  t_reserve(){const s=SONGS[this.num];
+    return this.nowCard()+`<div class="card"><div class="disp">${esc(this.num)||'------'}</div><div class="dsub">${this.num?(s?esc(s.title)+' / '+esc(s.artist||''):'該当なし'):'曲番号を入力'}</div>
+      <div class="npad">${[1,2,3,4,5,6,7,8,9].map(n=>`<button data-act="d" data-v="${n}">${n}</button>`).join('')}
+      <button data-act="c">C</button><button data-act="d" data-v="0">0</button><button class="pri" data-act="go">予約</button></div></div>`+this.queueCard()},
+  t_search(){const q=this.q.toLowerCase();
+    const list=songArr().filter(s=>!q||(s.title+' '+(s.artist||'')+' '+s.no).toLowerCase().includes(q)).slice(0,60);
+    return `<input id="sq" placeholder="曲名・歌手・番号で検索" value="${esc(this.q)}"><div class="card" style="margin-top:12px">${list.map(s=>`<div class="item"><div class="m"><b>${esc(s.title)}</b><small>${esc(s.artist||'')}　No.${esc(s.no)}${s.pitch&&s.pitch.length?'':'　(音程なし)'}</small></div>
+      <button class="btn sm pink" data-act="res" data-no="${s.no}">予約</button></div>`).join('')||'<div class="mini">該当なし</div>'}</div>`},
+  t_ctrl(){const n=this.R.now||{},st=this.st();
+    return this.nowCard()+`<div class="card"><div class="row"><button class="btn big" data-act="pp">${n.status==='paused'?'▶ 再開':'⏸ 一時停止'}</button><button class="btn big pink" data-act="skip">⏭ 演奏中止/次へ</button></div></div>
+      <div class="card"><div class="sw"><span>MV（背景に動画）</span><input type="checkbox" data-set="mv" ${st.mv?'checked':''}></div>
+      <div class="sw"><span>採点</span><input type="checkbox" data-set="scoring" ${st.scoring?'checked':''}></div></div>
+      <div class="card"><h3>マイク</h3><button class="btn big ${MicClient.on?'pink':''}" data-act="mic">${MicClient.on?'このスマホのマイクをOFF':'このスマホをマイクにする'}</button>
+      <div class="lvl"><i id="rLvl"></i></div><div class="mini">${MicClient.on?(MicClient.state==='connected'?'本体に接続中。声は本体から出ます':'接続中…'):'ONにすると、この端末の声が本体に入ります'}</div></div>`+this.queueCard()},
+  t_set(){const st=this.st();
+    const sl=(k,l,mx)=>`<div class="sl"><label><span>${l}</span><b id="v_${k}">${st[k]}${mx==150?'%':''}</b></label><input type="range" min="0" max="${mx||150}" step="5" value="${st[k]}" data-sl="${k}"></div>`;
+    return `<div class="card"><h3>音量（初期100% / 最大150%）</h3>${sl('musicVol','音源（オケ）',150)}${sl('micVol','マイク',150)}${sl('echoVol','エコー',150)}${sl('sfxVol','効果音（採点）',150)}
+      <div class="mini">YouTube音源のみ、YouTubeの仕様で100%が上限です。</div></div>
+      <div class="card"><h3>マイクの調整</h3><div class="sl"><label><span>採点の遅延補正</span><b id="v_latency">${st.latency}ms</b></label><input type="range" min="0" max="500" step="10" value="${st.latency}" data-sl="latency"></div>
+      <div class="mini">音程バーと自分の声がズレて見えるときに調整（Bluetoothマイクほど大きめ）。</div>
+      <div class="sl"><label><span>マイクの入力元</span></label><select data-sel="micSource"><option value="auto" ${st.micSource==='auto'?'selected':''}>自動（マイク端末があればそちら）</option><option value="remote" ${st.micSource==='remote'?'selected':''}>マイク端末のみ</option><option value="host" ${st.micSource==='host'?'selected':''}>本体のマイク</option></select></div>
+      <div class="sw"><span>本体マイクをスピーカーから出す</span><input type="checkbox" data-set="monitorHostMic" ${st.monitorHostMic?'checked':''}></div>
+      <div class="mini">本体マイクの声をテレビから出すとハウリングしやすいので初期はOFF（採点は動きます）。</div></div>
+      <div class="card"><h3>接続</h3><button class="btn big gray" data-act="rstfb">Firebase設定をやり直す</button></div>`},
+  t_reg(){
+    if(this.reg)return this.regForm();
+    return `<button class="btn big pink" data-act="new">＋ 新しい曲を登録</button><div class="card" style="margin-top:12px"><h3>登録済みの曲</h3>${songArr().map(s=>`<div class="item"><div class="m"><b>${esc(s.title)}</b><small>No.${esc(s.no)}　${s.pitch&&s.pitch.length?'音程'+s.pitch.length+'音':'音程なし'}　${esc((s.audio||{}).type||'')}</small></div>
+      ${s.builtin?'':`<button class="btn sm" data-act="edit" data-no="${s.no}">編集</button><button class="btn sm pink" data-act="rm" data-no="${s.no}">削除</button>`}</div>`).join('')}</div>
+      <div class="mini">曲データは Firestore の karaoke_songs に保存され、全端末で共有されます。音源・歌詞は権利者の許諾の範囲でご利用ください。</div>`},
+  regForm(){const r=this.reg,a=r.audio||{type:'file'};
+    return `<div class="card"><h3>曲情報</h3><input id="r_no" placeholder="曲番号（空欄で自動）" value="${esc(r.no)}" inputmode="numeric" style="margin-bottom:8px">
+      <input id="r_title" placeholder="曲名" value="${esc(r.title)}" style="margin-bottom:8px"><input id="r_artist" placeholder="歌手" value="${esc(r.artist)}"></div>
+      <div class="card"><h3>音源</h3><select id="r_atype" style="margin-bottom:8px"><option value="file" ${a.type==='file'?'selected':''}>音声ファイル（mp3等）</option><option value="yt" ${a.type==='yt'?'selected':''}>YouTube（音声もYouTube）</option></select>
+      <div id="r_afile" class="${a.type==='file'?'':'hidden'}"><input id="r_aurl" placeholder="音源のURL（またはファイルを選んでアップロード）" value="${esc(a.url||'')}"><input type="file" id="r_upl" accept="audio/*" style="margin-top:8px"><div class="mini" id="r_prog"></div></div>
+      <div id="r_ayt" class="${a.type==='yt'?'':'hidden'}"><input id="r_ytid" placeholder="YouTubeのURLまたは動画ID" value="${esc(a.ytId||'')}"></div>
+      <input id="r_mv" placeholder="MV用 YouTube URL/ID（任意）" value="${esc(r.mvId||'')}" style="margin-top:8px"></div>
+      <div class="card"><h3>歌詞（LRC形式）</h3><button class="btn sm" data-act="lrcsearch">LRCLIBで検索（無料）</button>
+      <textarea id="r_lrc" placeholder="[00:12.30]歌詞の1行目&#10;[00:16.80]歌詞の2行目" style="margin-top:8px">${esc(r.lrc)}</textarea></div>
+      <div class="card"><h3>音程（${(r.pitch||[]).length}音）</h3>
+      <div class="row"><button class="btn sm" data-act="pgen">ボーカル音源から自動生成</button><button class="btn sm gray" data-act="pedit">手で編集</button><button class="btn sm gray" data-act="pclr">消去</button></div>
+      <input type="file" id="r_vocal" accept="audio/*" class="hidden"><div class="mini" id="r_pstat">音程ガイドが無い曲は、リズム・安定性・表現力だけで採点します。</div></div>
+      <div class="row"><button class="btn big" data-act="regsave" style="flex:2">保存</button><button class="btn big gray" data-act="regcancel" style="flex:1">戻る</button></div>`},
+  readForm(){const r=this.reg;if(!$('#r_title'))return;
+    r.no=$('#r_no').value.trim();r.title=$('#r_title').value.trim();r.artist=$('#r_artist').value.trim();r.lrc=$('#r_lrc').value;r.mvId=ytId($('#r_mv').value);
+    const type=$('#r_atype').value;r.audio=type==='yt'?{type:'yt',ytId:ytId($('#r_ytid').value)}:{type:'file',url:$('#r_aurl').value.trim()}},
+  bind(b){
+    b.onclick=async e=>{
+      const t=e.target.closest('[data-act]');if(!t)return;const a=t.dataset.act;
+      if(a==='d'){if(this.num.length<6)this.num+=t.dataset.v;this.render()}
+      else if(a==='c'){this.num='';this.render()}
+      else if(a==='go'){this.reserve(this.num)}
+      else if(a==='res'){this.reserve(t.dataset.no)}
+      else if(a==='del'){this.room.tx(d=>({queue:(d.queue||[]).filter(x=>x.id!==t.dataset.id)}))}
+      else if(a==='top'){this.room.tx(d=>{const q=d.queue||[],x=q.find(y=>y.id===t.dataset.id);return{queue:[x,...q.filter(y=>y!==x&&y.id!==t.dataset.id)]}})}
+      else if(a==='pp'){this.cmd((this.R.now||{}).status==='paused'?'resume':'pause')}
+      else if(a==='skip'){this.cmd('skip')}
+      else if(a==='mic'){
+        if(MicClient.on){MicClient.stop();this.render()}
+        else try{await MicClient.start(this.room,k=>{if(k==='level'){const l=$('#rLvl');if(l)l.style.width=Math.round(clamp(MicClient.level*140,0,100))+'%'}else this.render()});this.render()}catch(err){alert('マイクを使えません: '+err.message)}}
+      else if(a==='rstfb'){if(confirm('Firebase設定をリセットしますか？'))resetBackend()}
+      else if(a==='new'){this.reg={no:'',title:'',artist:'',audio:{type:'file',url:''},mvId:'',lrc:'',pitch:[]};this.render()}
+      else if(a==='edit'){this.reg=clean(SONGS[t.dataset.no]);this.render()}
+      else if(a==='rm'){if(confirm('削除しますか？')){await this.backend.deleteSong(t.dataset.no)}}
+      else if(a==='regcancel'){this.reg=null;this.render()}
+      else if(a==='regsave'){this.readForm();await this.saveReg()}
+      else if(a==='lrcsearch'){this.readForm();this.lrcSearch()}
+      else if(a==='pclr'){this.readForm();this.reg.pitch=[];this.render()}
+      else if(a==='pgen'){this.readForm();$('#r_vocal').click()}
+      else if(a==='pedit'){this.readForm();this.pitchEditor()}
+    };
+    b.oninput=e=>{const t=e.target;
+      if(t.dataset.sl){const k=t.dataset.sl,v=+t.value;$('#v_'+k).textContent=v+(k==='latency'?'ms':'%');clearTimeout(this['_t'+k]);this['_t'+k]=setTimeout(()=>this.set(k,v),150)}
+      if(t.id==='sq'){this.q=t.value;const pos=t.selectionStart;this.render();const n=$('#sq');n.focus();n.setSelectionRange(pos,pos)}};
+    b.onchange=e=>{const t=e.target;
+      if(t.dataset.set)this.set(t.dataset.set,t.checked);
+      if(t.dataset.sel)this.set(t.dataset.sel,t.value);
+      if(t.id==='r_atype'){this.readForm();this.render()}
+      if(t.id==='r_upl'&&t.files[0]){this.upload(t.files[0])}
+      if(t.id==='r_vocal'&&t.files[0]){this.genPitch(t.files[0])}};
+  },
+  async upload(f){const p=$('#r_prog');try{p.textContent='アップロード中…';const url=await this.backend.upload(f,f.name,v=>p.textContent='アップロード中 '+Math.round(v*100)+'%');
+      $('#r_aurl').value=url;p.textContent='完了'+(this.backend.kind==='local'?'（ローカルモードでは再読込すると無効になります）':'')}catch(e){p.textContent='失敗: '+e.message+'（FirebaseのStorageを有効にするか、URLを直接入力してください）'}},
+  async saveReg(){
+    const r=this.reg;if(!r.title){alert('曲名を入力してください');return}
+    if(r.audio.type==='file'&&!r.audio.url){alert('音源のURLかファイルを指定してください');return}
+    if(r.audio.type==='yt'&&!r.audio.ytId){alert('YouTube の動画を指定してください');return}
+    if(!r.no){const mx=Math.max(100000,...songArr().map(s=>parseInt(s.no)||0));r.no=String(mx+1).padStart(6,'0')}
+    r.no=String(r.no).padStart(6,'0');if(r.no===DEMO.no){alert('その番号は使えません');return}
+    r.dur=r.pitch&&r.pitch.length?Math.ceil(Math.max(...r.pitch.map(n=>n.t+n.d))+5):0;
+    try{await this.backend.saveSong(clean(r));this.reg=null;this.flash('保存しました: '+r.title)}catch(e){alert('保存に失敗: '+e.message)}},
+  async lrcSearch(){
+    const r=this.reg;if(!r.title){alert('曲名を入れてから検索してください');return}
+    const res=await ask(`<h2>歌詞を検索中…</h2><div id="lr" class="mini">LRCLIB に問い合わせています</div><button class="btn gray big" id="cx" style="margin-top:10px">閉じる</button>`,async(m,close)=>{
+      $('#cx',m).onclick=()=>close(null);
+      try{const u='https://lrclib.net/api/search?'+new URLSearchParams({track_name:r.title,...(r.artist?{artist_name:r.artist}:{})});
+        const j=await (await fetch(u)).json();m.querySelector('h2').textContent='見つかった歌詞';
+        $('#lr',m).innerHTML=j.length?j.slice(0,12).map((x,i)=>`<div class="item"><div class="m"><b>${esc(x.trackName)}</b><small>${esc(x.artistName)}　${x.syncedLyrics?'タイミング付き':'タイミングなし'}</small></div><button class="btn sm pink" data-i="${i}" ${x.syncedLyrics?'':'disabled'}>使う</button></div>`).join(''):'見つかりませんでした。LRCを直接貼り付けてください。';
+        m.onclick=e=>{const b=e.target.closest('[data-i]');if(b)close(j[+b.dataset.i].syncedLyrics)};
+      }catch(e){$('#lr',m).textContent='検索に失敗しました: '+e.message}});
+    if(res){r.lrc=res;this.render()}
+  },
+  async genPitch(file){
+    const st=$('#r_pstat');st.textContent='解析中… 0%';
+    try{
+      const ac=new(window.AudioContext||window.OfflineAudioContext)(),buf=await ac.decodeAudioData(await file.arrayBuffer()),sr=buf.sampleRate;
+      const ch=buf.getChannelData(0),hop=0.02,step=Math.round(sr*hop),win=Math.round(sr*0.046),mid=[];
+      for(let p=0;p+win<ch.length;p+=step){
+        mid.push(detectPitch(ch.subarray(p,p+win),sr,0.01).midi);
+        if(mid.length%250===0){st.textContent='解析中… '+Math.round(p/ch.length*100)+'%';await sleep(0)}}
+      this.reg.pitch=extractNotes(mid,hop);ac.close&&ac.close();
+      st.textContent='完了: '+this.reg.pitch.length+'音を取得しました';this.render();
+    }catch(e){st.textContent='解析に失敗: '+e.message}
+  },
+  pitchEditor(){
+    const r=this.reg;r.pitch=r.pitch||[];
+    const pxS=70,rows=45,lo=40,rh=10,len=Math.max(60,...r.pitch.map(n=>n.t+n.d+10));
+    ask(`<h2>音程の編集</h2><div class="mini">何もない所をタップで音を追加（0.5秒）、音をタップで削除。1マス=0.25秒。</div>
+      <div style="overflow:auto;height:55vh;border:1px solid #3d63c9;border-radius:8px;margin:8px 0"><canvas id="pe" width="${Math.round(len*pxS)}" height="${rows*rh}"></canvas></div>
+      <div class="row"><button class="btn" id="ok" style="flex:1">OK</button><button class="btn gray" id="all" style="flex:1">全消去</button></div>`,(m,close)=>{
+      const cv=$('#pe',m),g=cv.getContext('2d');
+      const draw=()=>{g.fillStyle='#061033';g.fillRect(0,0,cv.width,cv.height);g.strokeStyle='#1d3a86';
+        for(let i=0;i<=rows;i++){g.beginPath();g.moveTo(0,i*rh);g.lineTo(cv.width,i*rh);g.stroke()}
+        for(let s=0;s<len;s+=1){g.beginPath();g.moveTo(s*pxS,0);g.lineTo(s*pxS,cv.height);g.strokeStyle=s%5?'#12306f':'#2a4aa8';g.stroke()}
+        g.fillStyle='#4aa0ff';for(const n of r.pitch)g.fillRect(n.t*pxS,(lo+rows-1-n.m)*rh+1,Math.max(3,n.d*pxS),rh-2)};
+      draw();
+      cv.onclick=e=>{const b=cv.getBoundingClientRect(),x=(e.clientX-b.left)*cv.width/b.width,y=(e.clientY-b.top)*cv.height/b.height,t=x/pxS,mm=lo+rows-1-Math.floor(y/rh);
+        const i=r.pitch.findIndex(n=>t>=n.t&&t<=n.t+n.d&&n.m===mm);
+        if(i>=0)r.pitch.splice(i,1);else{r.pitch.push({t:Math.round(t*4)/4,d:0.5,m:mm});r.pitch.sort((a,b)=>a.t-b.t)}draw()};
+      $('#ok',m).onclick=()=>close(1);$('#all',m).onclick=()=>{r.pitch=[];draw()};
+    }).then(()=>this.render());
+  }
+};
+
+/* ---------------------------------------------------------------
+   起動
+   --------------------------------------------------------------- */
+(async function boot(){
+  const role=detectRole();
+  const backend=await initBackend();
+  if(role==='host')Host.main(backend);
+  else if(role==='mic')micMain(backend);
+  else Remote.main(backend);
+})();
+function rr(g,x,y,w,h,r){r=Math.min(r,w/2,h/2);g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+</script>
+</body>
+</html>
