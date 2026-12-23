@@ -164,6 +164,7 @@ body.host #verTag{display:block}
 body.duet #hScore2{display:block}body.duet #hScore #scL{color:#ff7ab8}
 body.watch #hScore2,body.noscore #hScore2{display:none!important}
 #offChip{position:absolute;right:3vw;top:51vh;z-index:3;font-size:2.2vh;font-weight:800;color:#ffd23f;text-shadow:0 .3vh .6vh #000}
+.sbm{display:inline-block;font-size:11px;font-weight:800;background:#e8a100;color:#fff;border-radius:8px;padding:1px 6px;vertical-align:middle}
 #vcBtn{position:absolute;top:1vh;right:21vw;z-index:8;font-size:2vh;font-weight:800;padding:.8vh 1.6vh;border-radius:2vh;border:.2vh solid rgba(255,255,255,.5);background:rgba(20,30,60,.75);color:#fff}
 #vcBtn.on{background:#d3202a;border-color:#fff}
 #hRes.duet{zoom:.74}
@@ -1170,7 +1171,7 @@ function toggleFS(){const d=document,e=d.documentElement,on=d.fullscreenElement|
     else{const f=e.requestFullscreen||e.webkitRequestFullscreen;if(!f)throw 0;const r=f.call(e);r&&r.catch&&r.catch(()=>alert(msg))}}
   catch(x){alert(msg)}}
 ['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,()=>document.body.classList.toggle('isfs',!!(document.fullscreenElement||document.webkitFullscreenElement))));
-const VERSION='3.2.4',VERSION_DATE='2026-12-23';
+const VERSION='3.3.0',VERSION_DATE='2026-12-23';
 document.addEventListener('DOMContentLoaded',()=>{const v=document.getElementById('verTag');if(v)v.textContent='Karaoke v'+VERSION});
 const DEFAULT_SETTINGS={musicVol:100,micVol:100,echoVol:100,sfxVol:100,mv:true,scoring:true,latency:150,micSource:'auto',monitorHostMic:false,hostAEC:false,duet:false,vc:'none'};
 const VC_LIST=[['none','なし'],['hi','高い声'],['kids','こども'],['helium','ヘリウム'],['lo','低い声'],['oyaji','おじさん'],['demon','魔王'],['robot','ロボット'],['alien','宇宙人'],['harm','ハモり上'],['harml','ハモり下'],['chorus','合唱'],['yama','やまびこ'],['hall','ホール'],['trem','ふるえ'],['vib','ビブラート'],['radio','ラジオ'],['tel','電話'],['mega','メガホン']];
@@ -1211,6 +1212,8 @@ function detectPitch(buf,sr,gate){
 }
 
 const strip=t=>String(t==null?'':t).replace(/｜([^《]+)《[^》]*》/g,'$1');   // フリガナ記法 ｜漢字《かんじ》
+const tsParse=x=>{x=String(x||'').trim();let m=x.match(/^(\d+):(\d+(?:\.\d+)?)$/);if(m)return +m[1]*60+ +m[2];m=x.match(/^\d+(?:\.\d+)?$/);return m?+x:null};
+const tsFmt=x=>Math.floor(x/60)+':'+(x%60).toFixed(1).padStart(4,'0');
 const KANJI=/[\u4e00-\u9fff々〆]/;
 const kataToHira=x=>x.replace(/[\u30a1-\u30f6]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60));
 const Kuro={   // 形態素解析は重いので Web Worker で（画面・接続が固まらないように）
@@ -1930,8 +1933,8 @@ const Host={
     else if(c.type==='seek'&&this.S&&!this.S.loading){
       const to=clamp(this.player.time()+(+c.val||0),0,Math.max(0,(this.player.dur()||0)-1));this.player.seek(to);this.S.trail=[]}
     else if(c.type==='restart'&&this.S&&!this.S.loading){
-      const S=this.S;S.p2=null;document.body.classList.remove('duet');this.player.seek(0);this.frames=[];S.trail=[];S.live=0;S.notes.forEach(n=>{n.hits=[];n.chk=false});
-      S.tk={s:0,v:0,vOn:false,vLast:0};$('#tkS').textContent=$('#tkV').textContent='0';S.sc={sum:0,n:0};S.scIdx=0;S.notes.forEach(n=>n.done=false);S.parts=[]}
+      const S=this.S;S.p2=null;document.body.classList.remove('duet');this.player.seek(S.sabi?Math.max(0,S.sabi.s-4):0);S.sabiEnd=false;this.frames=[];S.trail=[];S.live=0;S.notes.forEach(n=>{n.hits=[];n.chk=false});
+      S.tk={s:0,v:0,vOn:false,vLast:0};$('#tkS').textContent=$('#tkV').textContent='0';S.sc={sum:0,n:0};S.scIdx=S.scIdx0||0;S.notes.forEach(n=>n.done=false);S.parts=[]}
     else if(c.type==='pause'&&this.S){this.player.pause();this.S.paused=true;this.publish()}
     else if(c.type==='resume'&&this.S){this.player.resume();this.S.paused=false;this.publish()}
   },
@@ -1962,7 +1965,11 @@ const Host={
     try{await this.player.load(song,st)}finally{$('#hLoad').classList.add('hidden')}
     if(!this.S)return;this.S.loading=false;
     this.S.range=this.pitchRange();this.S.secs=this.buildSecs(this.S);this.S.sc={sum:0,n:0};this.S.scIdx=0;this.S.parts=[];this.S.tk={s:0,v:0,vOn:false,vLast:0};$('#tkS').textContent=$('#tkV').textContent='0';
-    this.player.play();this.publish();this.telop(song);this.autoRuby(this.S);$('#scV').textContent='0.00';$('#scV2').textContent='0.00';$('#scL').textContent='SCORE';document.body.classList.remove('duet');this.stopIdleDemo();
+    this.player.play();
+    if(e.sabi&&song.sabi&&!watch){const sb=this.S.sabi={s:song.sabi.s,e:song.sabi.e};
+      const first=this.S.notes.findIndex(n=>n.t+n.d>=sb.s-0.2);this.S.scIdx=first<0?this.S.notes.length:first;this.S.scIdx0=this.S.scIdx;
+      this.player.seek(Math.max(0,sb.s-4))}
+    this.publish();this.telop(song);this.autoRuby(this.S);$('#scV').textContent='0.00';$('#scV2').textContent='0.00';$('#scL').textContent='SCORE';document.body.classList.remove('duet');this.stopIdleDemo();
     if(this.pubT)clearInterval(this.pubT);this.pubT=setInterval(()=>this.publish(),1000);
   },
   curOff(S){return S.liveOff!=null?S.liveOff:((SONGS[S.song.no]||S.song).lrcOffset||0)},
@@ -1979,7 +1986,7 @@ const Host={
       if(this.S!==S)return;ls.forEach((l,i)=>{l.text=rubyLine(toks[i])})}
     catch(e){console.warn('auto ruby',e)}},
   telop(song){const e=$('#hTelop');e.classList.remove('show');void e.offsetWidth;
-    e.innerHTML=`<span class="n">No.${esc(song.no)}</span><div class="t">${esc(song.title)}</div><div class="a">${esc(song.artist||'')}</div><div class="o">歌詞ズレ ${((SONGS[song.no]||song).lrcOffset||0)>0?'+':''}${(((SONGS[song.no]||song).lrcOffset||0)).toFixed(1)}秒</div>`;e.classList.add('show')},
+    e.innerHTML=`<span class="n">No.${esc(song.no)}</span><div class="t">${esc(song.title)}</div><div class="a">${esc(song.artist||'')}${this.S&&this.S.sabi?'　【サビカラ】':''}</div><div class="o">歌詞ズレ ${((SONGS[song.no]||song).lrcOffset||0)>0?'+':''}${(((SONGS[song.no]||song).lrcOffset||0)).toFixed(1)}秒</div>`;e.classList.add('show')},
   stopIdleDemo(){clearInterval(this.demoT);this.demoT=null},
   startIdleDemo(){this.stopIdleDemo();this.demoI=0;this.demoStep();this.demoT=setInterval(()=>this.demoStep(),7000)},
   async demoStep(){
@@ -2009,7 +2016,9 @@ const Host={
     const sc=!S.watch&&this.settings.scoring&&natural&&(v1||v2);
     if(!sc){this.showIdle();this.maybeStartNext();return}
     const off=this.curOff(S),ln=S.lines.map(l=>({...l,t:l.t+off,end:l.end+off}));
-    const r1=v1?scoreSong(S.notes,frames,ln):null,r2=v2?scoreSong(p2.notes,p2.frames,ln):null;
+    const sb=S.sabi,lo=sb?sb.s-0.3:-1e9,hi=sb?sb.e+0.6:1e9,inR=x=>x>=lo&&x<=hi;
+    const fN=a=>sb?a.filter(n=>inR(n.t)&&inR(n.t+n.d)):a,fF=a=>sb?a.filter(f=>inR(f.t)):a,fL=sb?ln.filter(l=>inR(l.t)&&inR(l.end)):ln;
+    const r1=v1?scoreSong(fN(S.notes),fF(frames),fL):null,r2=v2?scoreSong(fN(p2.notes),fF(p2.frames),fL):null;
     if(r1&&r2)this.showResult(S,r1,{r2,e1:this.earnest(ln,frames,r1),e2:this.earnest(ln,p2.frames,r2)});
     else this.showResult(S,r1||r2);
   },
@@ -2085,9 +2094,10 @@ const Host={
     g.closePath();g.fillStyle='rgba(255,210,63,.45)';g.fill();g.strokeStyle='#ffd23f';g.lineWidth=3;g.stroke();g.lineWidth=1;
   },
   /* ---- 25msごとのマイク解析 ---- */
-  newSinger(S){return{notes:S.notes.map(n=>({...n,hits:[],chk:false})),trail:[],frames:[],live:0,sc:{sum:0,n:0},scIdx:0,tk:{s:0,v:0,vOn:false,vLast:0}}},
+  newSinger(S){return{notes:S.notes.map(n=>({...n,hits:[],chk:false})),trail:[],frames:[],live:0,sc:{sum:0,n:0},scIdx:S.scIdx0||0,tk:{s:0,v:0,vOn:false,vLast:0}}},
   tick(){
-    const S=this.S;if(!S||S.watch||S.loading||S.paused||!this.engine.micNodes.length)return;
+    const S=this.S;
+    if(S&&S.sabi&&!S.sabiEnd&&!S.loading&&!S.paused&&this.player.time()>S.sabi.e+1){S.sabiEnd=true;this.finish(true);return}if(!S||S.watch||S.loading||S.paused||!this.engine.micNodes.length)return;
     const e=this.engine;
     this.stepSinger(S,S,e.analyser,e.buf,this.frames,true);
     if(e.nSing>=2){
@@ -2320,8 +2330,8 @@ const Remote={tab:'home',smode:'title',fa:null,num:'',R:{},q:'',reg:null,
   cmd(type,val){this.room.patch({cmd:{id:uid(),type,val:val==null?null:val,t:Date.now()}})},
   set(k,v){this.room.patch({settings:{[k]:v}})},
   st(){return dm({...DEFAULT_SETTINGS},this.R.settings||{})},
-  reserve(no,watch,front){const s=SONGS[no];if(!s){alert('その番号の曲はありません');return}
-    this.room.tx(d=>{const e={id:uid(),no:s.no,title:s.title,artist:s.artist||'',t:Date.now(),...(watch?{watch:true}:{})},q=nq(d.queue);return{queue:front?[e,...q]:[...q,e]}});this.num='';store.set('hist',[no,...store.get('hist',[]).filter(x=>x!==no)].slice(0,30));this.flash((watch?'見るだけ予約しました: ':'予約しました: ')+s.title)},
+  reserve(no,watch,front,sabi){const s=SONGS[no];if(!s){alert('その番号の曲はありません');return}
+    this.room.tx(d=>{const e={id:uid(),no:s.no,title:s.title,artist:s.artist||'',t:Date.now(),...(watch?{watch:true}:{}),...(sabi&&s.sabi?{sabi:true}:{})},q=nq(d.queue);return{queue:front?[e,...q]:[...q,e]}});this.num='';store.set('hist',[no,...store.get('hist',[]).filter(x=>x!==no)].slice(0,30));this.flash((watch?'見るだけ予約しました: ':'予約しました: ')+s.title)},
   flash(t){const e=document.createElement('div');e.textContent=t;e.style.cssText='position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#1fbf7a;color:#022;padding:10px 18px;border-radius:20px;z-index:99;font-weight:700';
     document.body.appendChild(e);setTimeout(()=>e.remove(),1600);this.render()},
   render(){
@@ -2374,7 +2384,7 @@ const Remote={tab:'home',smode:'title',fa:null,num:'',R:{},q:'',reg:null,
       ${n.status==='result'&&n.score?`<div style="font-size:30px;font-weight:900;color:#ffd23f;margin-top:6px">${n.score.total.toFixed(2)}点 <small style="font-size:16px">RANK ${n.score.rank}</small></div>
       <div class="mini">音程${n.score.pitch} / リズム${n.score.rhythm} / 安定性${n.score.stability} / 表現力${n.score.expr}</div>`:''}</div>`},
   queueCard(){const q=this.R.queue||[];
-    return `<div class="card"><h3 style="display:flex;align-items:center;justify-content:space-between">予約リスト（${q.length}曲）<button class="btn sm pink" data-act="qclr">全て消す（リセット）</button></h3>${q.length?q.map((x,i)=>`<div class="item"><span>${i+1}</span><div class="m"><b>${esc(x.title)}</b><small>${esc(x.artist)}　No.${esc(x.no)}${x.watch?'　【見るだけ】':''}</small></div>
+    return `<div class="card"><h3 style="display:flex;align-items:center;justify-content:space-between">予約リスト（${q.length}曲）<button class="btn sm pink" data-act="qclr">全て消す（リセット）</button></h3>${q.length?q.map((x,i)=>`<div class="item"><span>${i+1}</span><div class="m"><b>${esc(x.title)}</b><small>${esc(x.artist)}　No.${esc(x.no)}${x.watch?'　【見るだけ】':''}${x.sabi?'　【サビカラ】':''}</small></div>
       ${i>0?`<button class="btn sm gray" data-act="top" data-id="${x.id}">先頭へ</button><button class="btn sm gray" data-act="qup" data-id="${x.id}">↑</button>`:''}${i<q.length-1?`<button class="btn sm gray" data-act="qdn" data-id="${x.id}">↓</button>`:''}<button class="btn sm pink" data-act="del" data-id="${x.id}">取消</button></div>`).join(''):'<div class="mini">なし</div>'}</div>`},
   t_num(){const s=SONGS[this.num];
     return `<div class="card"><div class="disp">${esc(this.num)||'------'}</div><div class="dsub">${this.num?(s?esc(s.title)+' / '+esc(s.artist||''):'該当なし'):'曲番号を入力'}</div>
@@ -2393,8 +2403,8 @@ const Remote={tab:'home',smode:'title',fa:null,num:'',R:{},q:'',reg:null,
     else if(m==='lyr')f=q?all.filter(s=>plain(s.lrc).includes(q)):[];
     else f=all.filter(s=>!q||(s.title+' '+(s.artist||'')+' '+s.no).toLowerCase().includes(q));
     f=f.slice(0,80);
-    return (G?`<div class="mini" style="margin-bottom:6px">${GL}: <b>${esc(this.fa)}</b>　<a href="#" data-act="artback">一覧に戻る</a></div>`:inp)+`<div class="card" style="margin-top:12px">${f.map(s=>`<div class="item"><div class="m"><b>${esc(s.title)}</b><small>${esc(s.artist||'')}　No.${esc(s.no)}${s.pitch&&s.pitch.length?'':'　(音程なし)'}</small></div>
-      <button class="btn sm gray" data-act="resw" data-no="${s.no}">見るだけ</button><button class="btn sm gray" data-act="next" data-no="${s.no}">次に</button><button class="btn sm pink" data-act="res" data-no="${s.no}">予約</button></div>`).join('')||`<div class="mini">${m==='lyr'&&!q?'歌詞の一部を入力してください':'該当なし'}</div>`}</div>`},
+    return (G?`<div class="mini" style="margin-bottom:6px">${GL}: <b>${esc(this.fa)}</b>　<a href="#" data-act="artback">一覧に戻る</a></div>`:inp)+`<div class="card" style="margin-top:12px">${f.map(s=>`<div class="item"><div class="m"><b>${esc(s.title)}</b>${s.sabi?' <span class="sbm">サビカラ対応</span>':''}<small>${esc(s.artist||'')}　No.${esc(s.no)}${s.pitch&&s.pitch.length?'':'　(音程なし)'}</small></div>
+      ${s.sabi?`<button class="btn sm" data-act="ressabi" data-no="${s.no}" style="background:#e8a100">サビカラ</button>`:''}<button class="btn sm gray" data-act="resw" data-no="${s.no}">見るだけ</button><button class="btn sm gray" data-act="next" data-no="${s.no}">次に</button><button class="btn sm pink" data-act="res" data-no="${s.no}">予約</button></div>`).join('')||`<div class="mini">${m==='lyr'&&!q?'歌詞の一部を入力してください':'該当なし'}</div>`}</div>`},
   t_ctrl(){const n=this.R.now||{},st=this.st();
     const no=n.no,off=no&&SONGS[no]?(SONGS[no].lrcOffset||0):0;
     return `<div class="card"><h3>歌詞のタイミング調整（演奏中の曲）</h3><div class="mini" style="margin:-4px 0 8px">歌詞が<b>遅れている</b>ときは「−」（歌詞を早める）、<b>早すぎる</b>ときは「＋」（歌詞を遅らせる）。今の値が0以外なら、まず「リセット」してから調整してください。</div><div style="text-align:center;font-size:26px;font-weight:900;color:#d3202a" id="offV">${off>0?'+':''}${off.toFixed(1)}秒</div>
@@ -2438,13 +2448,20 @@ const Remote={tab:'home',smode:'title',fa:null,num:'',R:{},q:'',reg:null,
       <div class="${mt==='yt'?'':'hidden'}"><input id="r_mv" placeholder="MV用 YouTube URL/ID" value="${esc(r.mvId||'')}"></div>
       <div class="${mt==='file'?'':'hidden'}"><input id="r_mvurl" placeholder="動画・画像のURL（またはファイルを選んでアップロード）" value="${esc(r.mvUrl||'')}"><input type="file" id="r_mvupl" accept="video/*,image/*,.mp4,.webm,.mov,.m4v,.jpg,.jpeg,.png,.gif,.webp" style="margin-top:8px"><div class="mini" id="r_mvprog"></div></div>
       <div class="${mt==='none'?'hidden':''}" style="margin-top:8px"><div class="mini" style="margin-bottom:4px">再生する音声</div><select id="r_mvaudio"><option value="song" ${r.mvAudio!=='mv'?'selected':''}>上の「音源」の音声を使う（MVは映像だけ）</option><option value="mv" ${r.mvAudio==='mv'?'selected':''}>MV動画の音声を使う（音源は不要）</option></select></div></div>
+      <div class="card"><h3>サビカラ（サビだけ歌う）</h3>${this.sabiForm(r)}</div>
       <div class="card"><h3>歌詞（LRC形式）</h3><div class="row" style="flex-wrap:wrap"><button class="btn sm" data-act="lrcsearch">LRCLIBで検索（無料）</button><button class="btn sm" data-act="furi">フリガナを自動で付ける</button><button class="btn sm gray" data-act="furiclr">フリガナを消す</button></div><div class="mini" id="r_fstat">フリガナは機械が付けるので、間違うことがあります（歌詞欄の ｜漢字《かな》 を直接直せます）。</div>
       <input id="r_off" type="number" step="0.1" placeholder="歌詞のタイミング補正（秒。＋で遅らせる）" value="${r.lrcOffset||''}" style="margin-bottom:8px"><textarea id="r_lrc" placeholder="[00:12.30]歌詞の1行目&#10;[00:16.80]歌詞の2行目" style="margin-top:8px">${esc(r.lrc)}</textarea></div>
       <div class="card"><h3>音程（${(r.pitch||[]).length}音）</h3>
       <div class="row"><button class="btn sm" data-act="pgen">ボーカル音源から自動生成</button><button class="btn sm gray" data-act="pedit">手で編集</button><button class="btn sm gray" data-act="pclr">消去</button></div>
       <input type="file" id="r_vocal" accept="audio/*,video/*" class="hidden"><div class="mini" id="r_pstat">音程ガイドが無い曲は、リズム・安定性・表現力だけで採点します。</div></div>
       <div class="row"><button class="btn big" data-act="regsave" style="flex:2">保存</button><button class="btn big gray" data-act="regcancel" style="flex:1">戻る</button></div>`},
+  sabiForm(r){
+    const ls=parseLrc(r.lrc||''),off=+r.lrcOffset||0,sb=r.sabi||{},op=(v,ls2)=>'<option value="">歌詞から選ぶ…</option>'+ls2.map(l=>`<option value="${v(l).toFixed(2)}">${tsFmt(v(l))} ${esc(strip(l.text).slice(0,16))}</option>`).join('');
+    return `<div class="mini">サビの開始と終了を、歌詞から選ぶか「分:秒」で入力します（例 1:23.5）。両方入れると「サビカラ対応」になります。</div>
+      <div class="mini" style="margin-top:6px">開始</div><select id="r_sbs">${op(l=>l.t+off,ls)}</select><input id="r_sbst" placeholder="開始 例 1:05.0" value="${sb.s!=null?tsFmt(sb.s):''}" style="margin-top:4px">
+      <div class="mini" style="margin-top:6px">終了</div><select id="r_sbe">${op(l=>l.end-0.3+off,ls)}</select><input id="r_sbet" placeholder="終了 例 1:35.0" value="${sb.e!=null?tsFmt(sb.e):''}" style="margin-top:4px">`},
   readForm(){const r=this.reg;if(!$('#r_title'))return;
+    if($('#r_sbst')){const a=tsParse($('#r_sbst').value),b=tsParse($('#r_sbet').value);r.sabi=(a!=null&&b!=null&&b>a)?{s:a,e:b}:null}
     r.no=$('#r_no').value.trim();r.title=$('#r_title').value.trim();r.artist=$('#r_artist').value.trim();r.genre=$('#r_genre').value;r.year=parseInt($('#r_year').value)||0;r.lrc=$('#r_lrc').value;r.lrcOffset=parseFloat($('#r_off').value)||0;const mt=$('#r_mvtype').value;r.mvType=mt;if(mt!=='file')r.mvKind='';r.mvId=mt==='yt'?ytId($('#r_mv').value):'';r.mvUrl=mt==='file'?$('#r_mvurl').value.trim():'';r.mvAudio=mt==='none'?'song':$('#r_mvaudio').value;
     const type=$('#r_atype').value;r.audio=type==='yt'?{type:'yt',ytId:ytId($('#r_ytid').value)}:{type:'file',url:$('#r_aurl').value.trim()}},
   bind(b){
@@ -2464,6 +2481,7 @@ const Remote={tab:'home',smode:'title',fa:null,num:'',R:{},q:'',reg:null,
       else if(a==='go'){this.reserve(this.num)}
       else if(a==='res'){this.reserve(t.dataset.no)}
       else if(a==='resw'){this.reserve(t.dataset.no,true)}
+      else if(a==='ressabi'){this.reserve(t.dataset.no,false,false,true)}
       else if(a==='gow'){this.reserve(this.num,true)}
       else if(a==='del'){this.room.tx(d=>({queue:nq(d.queue).filter(x=>x.id!==t.dataset.id)}))}
       else if(a==='qclr'){if(confirm('予約を全て消しますか？（演奏中の曲は止まりません）'))this.room.patch({queue:[]})}
@@ -2496,6 +2514,7 @@ const Remote={tab:'home',smode:'title',fa:null,num:'',R:{},q:'',reg:null,
       if(t.dataset.set)this.set(t.dataset.set,t.checked);
       if(t.dataset.sel)this.set(t.dataset.sel,t.value);
       if(t.id==='r_atype'||t.id==='r_mvtype'||t.id==='r_mvaudio'){this.readForm();this.render()}
+      if((t.id==='r_sbs'||t.id==='r_sbe')&&t.value){$(t.id==='r_sbs'?'#r_sbst':'#r_sbet').value=tsFmt(+t.value)}
       if(t.id==='r_upl'&&t.files[0]){this.upload(t.files[0],'r_aurl','r_prog')}
       if(t.id==='r_mvupl'&&t.files[0]){this.reg.mvKind=t.files[0].type.startsWith('image/')?'img':'video';this.upload(t.files[0],'r_mvurl','r_mvprog')}
       if(t.id==='r_vocal'&&t.files[0]){this.genPitch(t.files[0])}
