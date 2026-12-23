@@ -1148,7 +1148,7 @@ function toggleFS(){const d=document,e=d.documentElement,on=d.fullscreenElement|
     else{const f=e.requestFullscreen||e.webkitRequestFullscreen;if(!f)throw 0;const r=f.call(e);r&&r.catch&&r.catch(()=>alert(msg))}}
   catch(x){alert(msg)}}
 ['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,()=>document.body.classList.toggle('isfs',!!(document.fullscreenElement||document.webkitFullscreenElement))));
-const VERSION='2.1.0',VERSION_DATE='2026-12-23';
+const VERSION='2.1.1',VERSION_DATE='2026-12-23';
 document.addEventListener('DOMContentLoaded',()=>{const v=document.getElementById('verTag');if(v)v.textContent='Karaoke v'+VERSION});
 const DEFAULT_SETTINGS={musicVol:100,micVol:100,echoVol:100,sfxVol:100,mv:true,scoring:true,latency:150,micSource:'auto',monitorHostMic:false,hostAEC:false};
 
@@ -1803,7 +1803,7 @@ const Host={
   },
   exec(c){
     if(c.type==='skip'){if(this.S)this.finish(false);else if(this.resTimer){clearTimeout(this.resTimer);this.afterResult()}}
-    else if(c.type==='lrcoff'&&this.S){this.S.liveOff=+c.val||0}
+    else if(c.type==='lrcoff'&&this.S){const v=+c.val||0;this.S.liveOff=v;const sg=SONGS[this.S.song.no]||this.S.song;sg.lrcOffset=v;this.S.song.lrcOffset=v;this.backend.saveSong(clean({...sg,lrcOffset:v})).catch(()=>{})}
     else if(c.type==='lyrtap'&&this.S&&!this.S.loading){
       const S=this.S,first=S.lines.length?S.lines[0].t:null;
       const tap=this.player.time()-(Date.now()-c.t)/1000-0.15;   // 通信遅れ・押すまでの反応遅れを補正
