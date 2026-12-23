@@ -1167,7 +1167,7 @@ function toggleFS(){const d=document,e=d.documentElement,on=d.fullscreenElement|
     else{const f=e.requestFullscreen||e.webkitRequestFullscreen;if(!f)throw 0;const r=f.call(e);r&&r.catch&&r.catch(()=>alert(msg))}}
   catch(x){alert(msg)}}
 ['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,()=>document.body.classList.toggle('isfs',!!(document.fullscreenElement||document.webkitFullscreenElement))));
-const VERSION='3.1.1',VERSION_DATE='2026-12-23';
+const VERSION='3.2.0',VERSION_DATE='2026-12-23';
 document.addEventListener('DOMContentLoaded',()=>{const v=document.getElementById('verTag');if(v)v.textContent='Karaoke v'+VERSION});
 const DEFAULT_SETTINGS={musicVol:100,micVol:100,echoVol:100,sfxVol:100,mv:true,scoring:true,latency:150,micSource:'auto',monitorHostMic:false,hostAEC:false,duet:false,vc:'none'};
 const VC_LIST=[['none','なし'],['hi','高い声'],['kids','こども'],['helium','ヘリウム'],['lo','低い声'],['oyaji','おじさん'],['demon','魔王'],['robot','ロボット'],['alien','宇宙人'],['harm','ハモり上'],['harml','ハモり下'],['chorus','合唱'],['yama','やまびこ'],['hall','ホール'],['trem','ふるえ'],['vib','ビブラート'],['radio','ラジオ'],['tel','電話'],['mega','メガホン']];
@@ -1406,6 +1406,7 @@ class LocalBackend{
   _songs(){return store.get('songs',{})}
   onSongs(cb){cb(Object.values(this._songs()));this.songBC.onmessage=()=>cb(Object.values(this._songs()));return()=>{}}
   async saveSong(s){const m=this._songs();m[s.no]=s;store.set('songs',m);this.songBC.postMessage(1);this._fire()}
+  async patchSong(no,o){const m=this._songs();if(m[no]){Object.assign(m[no],o);store.set('songs',m);this.songBC.postMessage(1);this._fire()}}
   async deleteSong(no){const m=this._songs();delete m[no];store.set('songs',m);this.songBC.postMessage(1);this._fire()}
   async saveScore(o){const l=store.get('scores',[]);l.push(o);store.set('scores',l.slice(-300))}
   async getScores(no,limit){let l=store.get('scores',[]);if(no)l=l.filter(x=>x.no===no);return l.sort((a,b)=>b.score-a.score).slice(0,limit||50)}
@@ -1432,6 +1433,7 @@ class FireBackend{
   room(code){return new FireRoom(this.db,code)}
   onSongs(cb){return this.db.collection('karaoke_songs').onSnapshot(s=>cb(s.docs.map(d=>d.data())),e=>console.warn('songs',e))}
   async saveSong(s){await this.db.collection('karaoke_songs').doc(s.no).set(clean(s))}
+  async patchSong(no,o){await this.db.collection('karaoke_songs').doc(no).set(clean(o),{merge:true})}
   async deleteSong(no){await this.db.collection('karaoke_songs').doc(no).delete()}
   async saveScore(o){await this.db.collection('karaoke_scores').add(clean(o))}
   async getScores(no,limit){
@@ -1869,7 +1871,7 @@ const Host={
   pickMic(){
     if(!this.started)return;
     const src=this.settings.micSource,R=this.remoteMics||[],H=this.hostStream;let list;
-    if(this.settings.duet){list=(src==='host'?[H]:src==='remote'?R:[...R,H]).filter(Boolean).slice(0,2)}
+    if(this.settings.duet||R.length>=2){list=(src==='host'?[H]:src==='remote'?R:[...R,H]).filter(Boolean).slice(0,2)}
     else list=[(src==='remote'||(src==='auto'&&R[0]))?R[0]:H].filter(Boolean);
     if(!H&&src!=='remote'&&(!R.length||this.settings.duet)&&!this.hostTry){this.hostTry=true;this.useHostMic()}
     this.engine.setMics(list.map(x=>({stream:x,label:x===H?'host':'remote'})));
@@ -1895,12 +1897,12 @@ const Host={
   },
   exec(c){
     if(c.type==='skip'){if(this.S)this.finish(false);else if(this.resTimer){clearTimeout(this.resTimer);this.afterResult()}}
-    else if(c.type==='lrcoff'&&this.S){const v=+c.val||0;this.S.liveOff=v;const sg=SONGS[this.S.song.no]||this.S.song;sg.lrcOffset=v;this.S.song.lrcOffset=v;this.backend.saveSong(clean({...sg,lrcOffset:v})).catch(()=>{})}
+    else if(c.type==='lrcoff'&&this.S){const v=+c.val||0;this.S.liveOff=v;const sg=SONGS[this.S.song.no]||this.S.song;sg.lrcOffset=v;this.S.song.lrcOffset=v;this.backend.patchSong(sg.no,{lrcOffset:v}).then(()=>this.room.patch({ack:{id:c.id,msg:'歌詞のズレ '+v+'秒 を曲に保存しました'}})).catch(e=>{console.warn(e);this.room.patch({ack:{id:c.id,msg:'保存に失敗: '+e.message}})})}
     else if(c.type==='lyrtap'&&this.S&&!this.S.loading){
       const S=this.S,first=S.lines.length?S.lines[0].t:null;
       const tap=this.player.time()-(Date.now()-c.t)/1000-0.15;   // 通信遅れ・押すまでの反応遅れを補正
       let off=null;if(first!=null&&tap>first-10&&tap<first+30)off=Math.round((tap-first)*10)/10;
-      if(off!=null){S.liveOff=off;this.backend.saveSong(clean({...(SONGS[S.song.no]||S.song),lrcOffset:off})).catch(()=>{})}
+      if(off!=null){S.liveOff=off;this.backend.patchSong(S.song.no,{lrcOffset:off}).catch(e=>console.warn(e))}
       this.room.patch({ack:{id:c.id,off}})}
     else if(c.type==='skipintro'&&this.S&&!this.S.loading){   // 前奏・間奏スキップ（歌い出しの5秒前へ）
       const S=this.S,off=this.curOff(S),now=this.player.time(),L=S.lines;let to=null;
