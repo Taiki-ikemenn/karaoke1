@@ -158,6 +158,7 @@ body.host #verTag{display:block}
 
 
 /* ===== 歌唱画面: カラオケ機器風 ===== */
+.ly.next{opacity:.82}
 body.watch #hTech,body.watch #hMeter{display:none}
 body.watch #hPitch{display:none}
 body.watch #hLyr{top:60vh}
@@ -327,7 +328,7 @@ function toggleFS(){const d=document,e=d.documentElement,on=d.fullscreenElement|
     else{const f=e.requestFullscreen||e.webkitRequestFullscreen;if(!f)throw 0;const r=f.call(e);r&&r.catch&&r.catch(()=>alert(msg))}}
   catch(x){alert(msg)}}
 ['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,()=>document.body.classList.toggle('isfs',!!(document.fullscreenElement||document.webkitFullscreenElement))));
-const VERSION='1.8.0',VERSION_DATE='2026-12-23';
+const VERSION='1.9.0',VERSION_DATE='2026-12-23';
 document.addEventListener('DOMContentLoaded',()=>{const v=document.getElementById('verTag');if(v)v.textContent='Karaoke v'+VERSION});
 const DEFAULT_SETTINGS={musicVol:100,micVol:100,echoVol:100,sfxVol:100,mv:true,scoring:true,latency:150,micSource:'auto',monitorHostMic:false,hostAEC:false};
 
@@ -1092,10 +1093,13 @@ const Host={
     const L=S.lines,dots=$('#dots');
     if(!L.length){$('#ly0').innerHTML='<span class="b">♪</span>';$('#ly1').innerHTML='';dots.classList.add('hidden');return}
     let cur=L.findIndex(l=>l.end>t-0.2);if(cur<0)cur=L.length-1;
-    const pg=Math.floor(cur/2),show=[L[pg*2],L[pg*2+1]];
-    if(this.shownPg!==pg||this.shownSong!==S){this.shownPg=pg;this.shownSong=S;
-      show.forEach((l,i)=>{const h=rubyHtml(l&&l.text);$('#ly'+i).innerHTML=l?`<span class="b">${h}</span><span class="f">${h}</span>`:''})}
-    show.forEach((l,i)=>{const f=$('#ly'+i+' .f');if(f&&l)f.style.clipPath=`inset(0 ${100-100*lineProgress(l,t)}% 0 0)`});
+    // 偶数行は上段・奇数行は下段。歌い終わった段にはすぐ次の次の行が入る（今の行＋次の行が常に見える）
+    const slots=[null,null];slots[cur%2]=L[cur];slots[(cur+1)%2]=L[cur+1]||null;
+    if(this.shownSong!==S){this.slotL=[undefined,undefined];this.shownSong=S}
+    slots.forEach((l,i)=>{
+      if(this.slotL[i]!==l){this.slotL[i]=l;const h=rubyHtml(l&&l.text);$('#ly'+i).innerHTML=l?`<span class="b">${h}</span><span class="f">${h}</span>`:''}
+      $('#ly'+i).classList.toggle('next',i!==cur%2);
+      const f=$('#ly'+i+' .f');if(f&&l)f.style.clipPath=`inset(0 ${100-100*lineProgress(l,t)}% 0 0)`});
     // 歌い出しカウントダウン
     const nx=L.find(l=>l.t>t-0.05);let cd=null;
     if(nx&&nx.t-t<=3.6){const prev=L[L.indexOf(nx)-1];if(!prev||nx.t-prev.end>2.5)cd=nx.t-t}
