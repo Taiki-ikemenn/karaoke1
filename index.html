@@ -284,9 +284,9 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const clean=o=>JSON.parse(JSON.stringify(o));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const VERSION='1.4.0',VERSION_DATE='2026-12-23';
+const VERSION='1.4.1',VERSION_DATE='2026-12-23';
 document.addEventListener('DOMContentLoaded',()=>{const v=document.getElementById('verTag');if(v)v.textContent='Karaoke v'+VERSION});
-const DEFAULT_SETTINGS={musicVol:100,micVol:100,echoVol:100,sfxVol:100,mv:true,scoring:true,latency:150,micSource:'auto',monitorHostMic:false};
+const DEFAULT_SETTINGS={musicVol:100,micVol:100,echoVol:100,sfxVol:100,mv:true,scoring:true,latency:150,micSource:'auto',monitorHostMic:false,hostAEC:false};
 
 function detectRole(){
   let h=location.pathname+location.search+location.hash;
@@ -847,14 +847,15 @@ const Host={
     this.maybeStartNext();
   },
   async useHostMic(){
-    try{const s=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:false,autoGainControl:false}});
+    try{const s=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:!!this.settings.hostAEC,noiseSuppression:false,autoGainControl:false}});
       this.hostStream=s;if(!this.remoteMic){this.engine.setMic(s,'host');this.engine.apply(this.settings)}}catch(e){console.warn('host mic',e)}
   },
   onData(d){
     this.R=d;
     const st=dm({...DEFAULT_SETTINGS},d.settings||{});
-    const micChanged=st.micSource!==this.settings.micSource;
+    const micChanged=st.micSource!==this.settings.micSource,aecChanged=st.hostAEC!==this.settings.hostAEC;
     this.settings=st;
+    if(aecChanged&&this.hostStream){this.hostStream.getTracks().forEach(t=>t.stop());this.hostStream=null;if(this.started)this.useHostMic()}
     if(this.started){this.engine.apply(st);this.player.setVol(st);if(micChanged)this.pickMic()}
     $('#iEcho').classList.toggle('on',st.echoVol>0);$('#iMv').classList.toggle('on',!!st.mv);$('#iSc').classList.toggle('on',!!st.scoring);
     $('#hNext').innerHTML=this.nextHtml();
@@ -1232,6 +1233,8 @@ const Remote={tab:'home',smode:'title',fa:null,num:'',R:{},q:'',reg:null,
       <div class="card"><h3>マイクの調整</h3><div class="sl"><label><span>採点の遅延補正</span><b id="v_latency">${st.latency}ms</b></label><input type="range" min="0" max="500" step="10" value="${st.latency}" data-sl="latency"></div>
       <div class="mini">音程バーと自分の声がズレて見えるときに調整（Bluetoothマイクほど大きめ）。</div>
       <div class="sl"><label><span>マイクの入力元</span></label><select data-sel="micSource"><option value="auto" ${st.micSource==='auto'?'selected':''}>自動（マイク端末があればそちら）</option><option value="remote" ${st.micSource==='remote'?'selected':''}>マイク端末のみ</option><option value="host" ${st.micSource==='host'?'selected':''}>本体のマイク</option></select></div>
+      <div class="sw"><span>本体マイクのエコー除去</span><input type="checkbox" data-set="hostAEC" ${st.hostAEC?'checked':''}></div>
+      <div class="mini">OFF推奨。ONにするとiPadなどで、歌うとオケの音が小さくなります（ONだと本体マイクにオケが回り込みにくくなります）。</div>
       <div class="sw"><span>本体マイクをスピーカーから出す</span><input type="checkbox" data-set="monitorHostMic" ${st.monitorHostMic?'checked':''}></div>
       <div class="mini">本体マイクの声をテレビから出すとハウリングしやすいので初期はOFF（採点は動きます）。</div></div>
       <div class="card"><h3>接続</h3><button class="btn big gray" data-act="rstfb">Firebase設定をやり直す</button></div>`},
