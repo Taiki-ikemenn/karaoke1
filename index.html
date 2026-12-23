@@ -158,6 +158,22 @@ body.host #verTag{display:block}
 
 
 /* ===== 歌唱画面: カラオケ機器風 ===== */
+#hScore{position:absolute;right:3vw;top:40vh;z-index:3;font-size:2.6vh;font-weight:900;color:#fff;text-shadow:0 .3vh .6vh #000;letter-spacing:.1em}
+#hScore b{font-size:4.4vh;color:#ffd23f;margin-left:1vw;font-variant-numeric:tabular-nums}
+body.watch #hScore,body.noscore #hScore{display:none}
+#hTelop{position:absolute;left:0;right:0;top:36vh;z-index:6;text-align:center;pointer-events:none;opacity:0;font-family:"HGP明朝E","Noto Serif JP","Source Han Serif JP",serif}
+#hTelop.show{animation:telop 4.6s ease both}
+@keyframes telop{0%{opacity:0;transform:translateY(2vh)}12%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0}}
+#hTelop .n{display:inline-block;background:#d3202a;color:#fff;font-weight:900;font-size:3vh;padding:.4vh 1.6vh;border-radius:.8vh}
+#hTelop .t{font-size:10vh;font-weight:900;color:#fff;margin:1vh 4vw;text-shadow:-.4vh -.4vh 0 #000,.4vh -.4vh 0 #000,-.4vh .4vh 0 #000,.4vh .4vh 0 #000,0 1vh 2vh rgba(0,0,0,.7);line-height:1.15}
+#hTelop .a{font-size:4.6vh;color:#fff;font-weight:700;text-shadow:0 0 .8vh #000,0 0 .8vh #000}
+#resExtra{font-size:2.4vh;color:#e6f1ff;margin-top:1.2vh;line-height:1.6;max-width:84vw}
+#resExtra b{color:#ffd23f}
+#confetti{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#idleDemo{margin-top:3vh;min-height:20vh;font-size:3vh;color:#fff;max-width:84vw;transition:opacity .6s}
+#idleDemo h3{margin:0 0 1vh;font-size:3.4vh;color:#ffd23f;letter-spacing:.1em}
+#idleDemo div{line-height:1.6}
+
 .ly.next{opacity:.82}
 body.watch #hTech,body.watch #hMeter{display:none}
 body.watch #hPitch{display:none}
@@ -246,6 +262,8 @@ body.watch #hLyr{top:60vh}
   </div>
   <div id="hProg"><i></i></div>
   <div id="hPitch"><canvas id="pitchCv"></canvas></div>
+  <div id="hScore">SCORE <b id="scV">0.00</b></div>
+  <div id="hTelop"></div>
   <div id="hTech"><span>しゃくり<b id="tkS">0</b></span><span>ビブラート<b id="tkV">0</b></span></div>
   <div id="hLyr"><div id="dots" class="hidden"><i></i><i></i><i></i></div>
     <div class="ly" id="ly0"></div><div class="ly" id="ly1"></div></div>
@@ -261,6 +279,7 @@ body.watch #hLyr{top:60vh}
     <div class="codebox">接続番号<b id="idleCode">----</b></div>
     <div class="url" id="idleUrl"></div>
     <div class="q" id="idleQ"></div>
+    <div id="idleDemo"></div>
     <button id="hGear">接続番号を変更</button>
   </div>
   <div id="hRes" class="hidden">
@@ -268,6 +287,7 @@ body.watch #hLyr{top:60vh}
     <div class="big" id="resNum">0<small>.00点</small></div>
     <div class="rank" id="resRank"></div>
     <div class="cmt" id="resCmt"></div>
+    <div id="resExtra"></div><canvas id="confetti"></canvas>
     <div class="row"><canvas id="radar" width="400" height="400"></canvas>
       <div id="bars"></div></div>
   </div>
@@ -1128,7 +1148,7 @@ function toggleFS(){const d=document,e=d.documentElement,on=d.fullscreenElement|
     else{const f=e.requestFullscreen||e.webkitRequestFullscreen;if(!f)throw 0;const r=f.call(e);r&&r.catch&&r.catch(()=>alert(msg))}}
   catch(x){alert(msg)}}
 ['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,()=>document.body.classList.toggle('isfs',!!(document.fullscreenElement||document.webkitFullscreenElement))));
-const VERSION='2.0.0',VERSION_DATE='2026-12-23';
+const VERSION='2.1.0',VERSION_DATE='2026-12-23';
 document.addEventListener('DOMContentLoaded',()=>{const v=document.getElementById('verTag');if(v)v.textContent='Karaoke v'+VERSION});
 const DEFAULT_SETTINGS={musicVol:100,micVol:100,echoVol:100,sfxVol:100,mv:true,scoring:true,latency:150,micSource:'auto',monitorHostMic:false,hostAEC:false};
 
@@ -1353,6 +1373,8 @@ class LocalBackend{
   onSongs(cb){cb(Object.values(this._songs()));this.songBC.onmessage=()=>cb(Object.values(this._songs()));return()=>{}}
   async saveSong(s){const m=this._songs();m[s.no]=s;store.set('songs',m);this.songBC.postMessage(1);this._fire()}
   async deleteSong(no){const m=this._songs();delete m[no];store.set('songs',m);this.songBC.postMessage(1);this._fire()}
+  async saveScore(o){const l=store.get('scores',[]);l.push(o);store.set('scores',l.slice(-300))}
+  async getScores(no,limit){let l=store.get('scores',[]);if(no)l=l.filter(x=>x.no===no);return l.sort((a,b)=>b.score-a.score).slice(0,limit||50)}
   _fire(){this.songBC.onmessage&&this.songBC.onmessage()}
   async upload(file,name,onProg){onProg&&onProg(1);return URL.createObjectURL(file)}
   async fetchFile(id){throw new Error('ローカルモードでは使えません')}
@@ -1377,6 +1399,10 @@ class FireBackend{
   onSongs(cb){return this.db.collection('karaoke_songs').onSnapshot(s=>cb(s.docs.map(d=>d.data())),e=>console.warn('songs',e))}
   async saveSong(s){await this.db.collection('karaoke_songs').doc(s.no).set(clean(s))}
   async deleteSong(no){await this.db.collection('karaoke_songs').doc(no).delete()}
+  async saveScore(o){await this.db.collection('karaoke_scores').add(clean(o))}
+  async getScores(no,limit){
+    const c=this.db.collection('karaoke_scores'),q=no?await c.where('no','==',no).get():await c.orderBy('score','desc').limit(limit||50).get();
+    return q.docs.map(d=>d.data()).sort((a,b)=>b.score-a.score).slice(0,limit||50)}
   // Storageは使わず、ファイルを分割して Firestore（karaoke_files）に保存する
   async upload(file,name,onProg){
     const CH=900*1024,MAX=30*1024*1024;
@@ -1737,6 +1763,7 @@ const Host={
     this.settings=st;
     if(aecChanged&&this.hostStream){this.hostStream.getTracks().forEach(t=>t.stop());this.hostStream=null;if(this.started)this.useHostMic()}
     if(this.started){this.engine.apply(st);this.player.setVol(st);if(micChanged)this.pickMic()}
+    document.body.classList.toggle('noscore',!st.scoring);
     $('#iEcho').classList.toggle('on',st.echoVol>0);$('#iMv').classList.toggle('on',!!st.mv);$('#iSc').classList.toggle('on',!!st.scoring);
     $('#hNext').innerHTML=this.nextHtml();
     $('#idleQ').innerHTML=(d.queue||[]).length?'予約 '+(d.queue||[]).length+'曲　次: '+esc((d.queue[0]||{}).title):'予約はまだありません';
@@ -1801,7 +1828,7 @@ const Host={
       const to=clamp(this.player.time()+(+c.val||0),0,Math.max(0,(this.player.dur()||0)-1));this.player.seek(to);this.S.trail=[]}
     else if(c.type==='restart'&&this.S&&!this.S.loading){
       const S=this.S;this.player.seek(0);this.frames=[];S.trail=[];S.live=0;S.notes.forEach(n=>{n.hits=[];n.chk=false});
-      S.tk={s:0,v:0,vOn:false,vLast:0};$('#tkS').textContent=$('#tkV').textContent='0';S.sc={sum:0,n:0};S.parts=[]}
+      S.tk={s:0,v:0,vOn:false,vLast:0};$('#tkS').textContent=$('#tkV').textContent='0';S.sc={sum:0,n:0};S.scIdx=0;S.notes.forEach(n=>n.done=false);S.parts=[]}
     else if(c.type==='pause'&&this.S){this.player.pause();this.S.paused=true;this.publish()}
     else if(c.type==='resume'&&this.S){this.player.resume();this.S.paused=false;this.publish()}
   },
@@ -1831,8 +1858,8 @@ const Host={
     this.player.onended=()=>this.finish(true);
     try{await this.player.load(song,st)}finally{$('#hLoad').classList.add('hidden')}
     if(!this.S)return;this.S.loading=false;
-    this.S.range=this.pitchRange();this.S.secs=this.buildSecs(this.S);this.S.parts=[];this.S.tk={s:0,v:0,vOn:false,vLast:0};$('#tkS').textContent=$('#tkV').textContent='0';
-    this.player.play();this.publish();
+    this.S.range=this.pitchRange();this.S.secs=this.buildSecs(this.S);this.S.sc={sum:0,n:0};this.S.scIdx=0;this.S.parts=[];this.S.tk={s:0,v:0,vOn:false,vLast:0};$('#tkS').textContent=$('#tkV').textContent='0';
+    this.player.play();this.publish();this.telop(song);$('#scV').textContent='0.00';this.stopIdleDemo();
     if(this.pubT)clearInterval(this.pubT);this.pubT=setInterval(()=>this.publish(),1000);
   },
   curOff(S){return S.liveOff!=null?S.liveOff:((SONGS[S.song.no]||S.song).lrcOffset||0)},
@@ -1842,6 +1869,19 @@ const Host={
     else if(L.length){for(let i=0;i<L.length;i+=2){const a=L[i],b=L[i+1]||a;secs.push({s:a.t-0.4,e:b.end,lyr:true})}}
     else secs.push({s:0,e:Math.max(30,this.player.dur()||30)});
     return secs},
+  telop(song){const e=$('#hTelop');e.classList.remove('show');void e.offsetWidth;
+    e.innerHTML=`<span class="n">No.${esc(song.no)}</span><div class="t">${esc(song.title)}</div><div class="a">${esc(song.artist||'')}</div>`;e.classList.add('show')},
+  stopIdleDemo(){clearInterval(this.demoT);this.demoT=null},
+  startIdleDemo(){this.stopIdleDemo();this.demoI=0;this.demoStep();this.demoT=setInterval(()=>this.demoStep(),7000)},
+  async demoStep(){
+    const el=$('#idleDemo');if(!el||$('#hIdle').classList.contains('hidden'))return;
+    const i=(this.demoI++)%3,list=Object.values(SONGS);let html='';
+    if(i===0){const pick=list.sort(()=>Math.random()-.5).slice(0,4);
+      html=`<h3>♪ 歌ってみませんか</h3>`+(pick.length?pick.map(s=>`<div>No.${esc(s.no)}　${esc(s.title)}　<small style="color:#bfe0ff">${esc(s.artist||'')}</small></div>`).join(''):'<div>リモコンの「曲登録」から曲を登録してください</div>')}
+    else if(i===1){let sc=[];try{sc=await KB.getScores(null,5)}catch(e){}
+      html=`<h3>★ 高得点ランキング</h3>`+(sc.length?sc.map((x,k)=>`<div>${k+1}位　<b style="color:#ffd23f">${(+x.score).toFixed(2)}点</b>　${esc(x.title)}</div>`).join(''):'<div>まだ記録がありません。歌って一番乗り！</div>')}
+    else html=`<h3>使い方</h3><div>スマホやタブレットでこのページを開き、接続番号 <b style="color:#ffd23f">${esc(this.code)}</b> を入力<br>曲番号か検索で曲を選んで「予約」を押すと始まります</div>`;
+    el.style.opacity=0;setTimeout(()=>{el.innerHTML=html;el.style.opacity=1},400)},
   pitchRange(){const ns=this.S.notes;if(!ns.length)return[55,76];let lo=Math.min(...ns.map(n=>n.m)),hi=Math.max(...ns.map(n=>n.m));
     if(hi-lo<12){const c=(hi+lo)/2;lo=c-6;hi=c+6}return[lo-2,hi+2]},
   publish(extra){
@@ -1849,7 +1889,7 @@ const Host={
     this.room.patch({now:{status:extra&&extra.status||(S?(S.paused?'paused':'playing'):'idle'),no:S?S.song.no:'',title:S?S.song.title:'',artist:S?S.song.artist||'':'',
       pos:S?+this.player.time().toFixed(1):0,dur:S?+(this.player.dur()||0).toFixed(1):0,score:extra&&extra.score||null,key:S?S.key:0,tempo:S?S.tempo:1,t:Date.now()}});
   },
-  showIdle(){document.body.classList.remove('watch');$('#hIdle').classList.remove('hidden');$('#hLoad').classList.add('hidden');$('#hRes').classList.add('hidden');$('#mvWrap').className='off';
+  showIdle(){document.body.classList.remove('watch');this.startIdleDemo();$('#hIdle').classList.remove('hidden');$('#hLoad').classList.add('hidden');$('#hRes').classList.add('hidden');$('#mvWrap').className='off';
     $('#hNo').textContent='No.------';$('#hTitle').textContent='---';$('#hArtist').textContent='';
     $('#ly0').innerHTML=$('#ly1').innerHTML='';$('#dots').classList.add('hidden');
     $('#idleQ').style.color='';$('#hMeter i').style.width='0';this.publish({status:'idle'})},
@@ -1861,6 +1901,31 @@ const Host={
     const off=this.curOff(S),r=scoreSong(S.notes,frames,S.lines.map(l=>({...l,t:l.t+off,end:l.end+off})));
     this.showResult(S,r);
   },
+  async resultExtras(S,r,tot,rk){
+    const el=$('#resExtra');el.innerHTML='';
+    const parts=[];
+    if(S.tk&&(S.tk.s||S.tk.v))parts.push(`しゃくり <b>${S.tk.s}</b>回　ビブラート <b>${S.tk.v}</b>回`);
+    if(S.notes.length){const off=this.curOff(S),bad=[];
+      S.notes.forEach(n=>{const cov=n.hits.reduce((a,h)=>a+(h[1]-h[0]+0.03),0)/n.d;if(cov<0.35)bad.push(n)});
+      const groups=[];bad.forEach(n=>{const g=groups[groups.length-1];if(g&&n.t-g.e<2)g.e=n.t+n.d;else groups.push({s:n.t,e:n.t+n.d})});
+      const top=groups.sort((a,b)=>(b.e-b.s)-(a.e-a.s)).slice(0,3).sort((a,b)=>a.s-b.s);
+      if(top.length)parts.push('惜しかった所: '+top.map(g=>{const l=[...S.lines].reverse().find(l=>l.t+off<=g.s+0.5);const m=Math.floor(g.s/60),sec=String(Math.floor(g.s%60)).padStart(2,'0');return (l?'「'+strip(l.text).slice(0,12)+'」':'')+m+':'+sec}).join(' ／ '))}
+    el.innerHTML=parts.join('<br>');
+    this.confetti(tot>=90?220:tot>=80?140:tot>=70?70:0);
+    try{
+      const prev=await KB.getScores(S.song.no,50),best=prev.length?prev[0].score:0;
+      await KB.saveScore({no:S.song.no,title:S.song.title,artist:S.song.artist||'',score:tot,rank:rk[0],t:Date.now()});
+      const all=await KB.getScores(null,200),pos=all.findIndex(x=>x.no===S.song.no&&Math.abs(x.score-tot)<1e-9&&x.t>Date.now()-60000)+1;
+      el.innerHTML+=(parts.length?'<br>':'')+(tot>best?'<b>NEW RECORD!</b>　':'')+'この曲のベスト <b>'+Math.max(best,tot).toFixed(2)+'点</b>'+(pos?'　全体 <b>'+pos+'位</b>':'')}
+    catch(e){console.warn('score save',e)}},
+  confetti(n){
+    const cv=$('#confetti');if(!n){const g=cv.getContext('2d');g.clearRect(0,0,cv.width,cv.height);return}
+    const W=cv.width=cv.clientWidth,H=cv.height=cv.clientHeight,g=cv.getContext('2d'),cols=['#ff4f7b','#ffd23f','#4fd1ff','#7dff8a','#fff','#c58bff'];
+    const ps=Array.from({length:n},()=>({x:Math.random()*W,y:-Math.random()*H*0.6,vx:(Math.random()-.5)*W*0.05,vy:H*(0.18+Math.random()*0.3),w:W*0.008+Math.random()*W*0.008,h:W*0.014,a:Math.random()*6,va:(Math.random()-.5)*10,c:cols[Math.floor(Math.random()*cols.length)]}));
+    let last=performance.now();const f=now=>{const dt=Math.min(0.05,(now-last)/1000);last=now;g.clearRect(0,0,W,H);let alive=0;
+      for(const p of ps){p.x+=p.vx*dt;p.y+=p.vy*dt;p.a+=p.va*dt;if(p.y<H+20){alive++;g.save();g.translate(p.x,p.y);g.rotate(p.a);g.fillStyle=p.c;g.fillRect(-p.w/2,-p.h/2,p.w,p.h*Math.abs(Math.cos(p.a*2)+0.2));g.restore()}}
+      if(alive&&!$('#hRes').classList.contains('hidden'))requestAnimationFrame(f);else g.clearRect(0,0,W,H)};
+    requestAnimationFrame(f)},
   async showResult(S,r){
     $('#mvWrap').className='off';
     const rs=$('#hRes');rs.classList.remove('hidden');
@@ -1882,6 +1947,7 @@ const Host={
       items.map(x=>`<div><span>${x[0]}</span><em><i></i></em><b>${Math.round(x[1])}</b></div>`).join('');
     requestAnimationFrame(()=>[...document.querySelectorAll('#bars em i')].forEach((el,i)=>el.style.width=clamp(items[i][1],0,100)+'%'));
     this.drawRadar(items.map(x=>x[1]/100));
+    this.resultExtras(S,r,tot,rk);
     this.publish({status:'result',score:{total:tot,pitch:Math.round(r.pitch),rhythm:Math.round(r.rhythm),stability:Math.round(r.stability),expr:Math.round(r.expr),rank:rk[0]}});
     this.resTimer=setTimeout(()=>this.afterResult(),14000);
   },
@@ -1910,6 +1976,11 @@ const Host={
       if(ok){const h=n.hits[n.hits.length-1];if(h&&t-h[1]<0.08)h[1]=t;else n.hits.push([t,t])}}
     $('#hMeter i').style.width=Math.round(S.live*100)+'%';
     if(S.trail.length>1500)S.trail.shift();
+    // 採点中の点数（リアルタイム）
+    if(S.sc){
+      if(S.notes.length){while(S.notes[S.scIdx]&&t>S.notes[S.scIdx].t+S.notes[S.scIdx].d){const k=S.notes[S.scIdx++];S.sc.sum+=Math.min(1,k.hits.reduce((a,h)=>a+(h[1]-h[0]+0.03),0)/k.d);S.sc.n++}}
+      else{const off=this.curOff(S),l=S.lines.find(l=>t>=l.t+off&&t<=l.fillEnd+off);if(l){S.sc.n++;if(p.midi!=null)S.sc.sum++}}
+      $('#scV').textContent=(S.sc.n?100*Math.pow(S.sc.sum/S.sc.n,0.85):0).toFixed(2)}
     // ビブラート・しゃくり（ライブ表示）
     const tk=S.tk;if(tk){
       const vs=[];for(let i=S.trail.length-1;i>=0&&vs.length<32;i--){const x=S.trail[i];if(x.m==null)break;vs.unshift(x.m)}
@@ -2114,12 +2185,12 @@ const Remote={tab:'home',smode:'title',fa:null,num:'',R:{},q:'',reg:null,
   cmd(type,val){this.room.patch({cmd:{id:uid(),type,val:val==null?null:val,t:Date.now()}})},
   set(k,v){this.room.patch({settings:{[k]:v}})},
   st(){return dm({...DEFAULT_SETTINGS},this.R.settings||{})},
-  reserve(no,watch){const s=SONGS[no];if(!s){alert('その番号の曲はありません');return}
-    this.room.tx(d=>({queue:[...nq(d.queue),{id:uid(),no:s.no,title:s.title,artist:s.artist||'',t:Date.now(),...(watch?{watch:true}:{})}]}));this.num='';store.set('hist',[no,...store.get('hist',[]).filter(x=>x!==no)].slice(0,30));this.flash((watch?'見るだけ予約しました: ':'予約しました: ')+s.title)},
+  reserve(no,watch,front){const s=SONGS[no];if(!s){alert('その番号の曲はありません');return}
+    this.room.tx(d=>{const e={id:uid(),no:s.no,title:s.title,artist:s.artist||'',t:Date.now(),...(watch?{watch:true}:{})},q=nq(d.queue);return{queue:front?[e,...q]:[...q,e]}});this.num='';store.set('hist',[no,...store.get('hist',[]).filter(x=>x!==no)].slice(0,30));this.flash((watch?'見るだけ予約しました: ':'予約しました: ')+s.title)},
   flash(t){const e=document.createElement('div');e.textContent=t;e.style.cssText='position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#1fbf7a;color:#022;padding:10px 18px;border-radius:20px;z-index:99;font-weight:700';
     document.body.appendChild(e);setTimeout(()=>e.remove(),1600);this.render()},
   render(){
-    const b=$('#rBody'),sub=['search','num','hist','reg','data'].includes(this.tab),top=sub?'home':this.tab;
+    const b=$('#rBody'),sub=['search','num','hist','reg','data','rank'].includes(this.tab),top=sub?'home':this.tab;
     document.querySelectorAll('#rTop [data-t]').forEach(x=>x.classList.toggle('on',x.dataset.t===top));
     let html;try{html=this['t_'+this.tab]()}catch(err){console.error(err);html='<div class="card">表示エラー: '+esc(err.message)+'</div>'}
     const sc=b.scrollTop;b.innerHTML=(sub?'<button class="btn sm gray" data-go="home" style="margin-bottom:10px">‹ 曲を選ぶに戻る</button>':'')+html;b.scrollTop=sc;this.bind(b);this.bar()},
@@ -2129,9 +2200,12 @@ const Remote={tab:'home',smode:'title',fa:null,num:'',R:{},q:'',reg:null,
       <button class="tl teal m" data-go="search" data-m="kw"><b>キーワードで探す</b><small>KEYWORD</small></button><button class="tl orange m" data-go="search" data-m="lyr"><b>歌詞から探す</b><small>LYRICS</small></button></div>
       <div class="tiles five"><button class="tl sky s" data-go="num"><b>選曲番号</b><small>NUMBER</small></button><button class="tl purple s" data-go="hist"><b>りれき</b><small>HISTORY</small></button>
       <button class="tl green s" data-go="search" data-m="all"><b>全曲</b><small>ALL</small></button><button class="tl yellow s" data-go="reg"><b>曲登録</b><small>ENTRY</small></button><button class="tl pink s" data-go="data"><b>データ</b><small>BACKUP</small></button></div>
+      <div class="tiles five"><button class="tl blue s" data-go="search" data-m="genre"><b>ジャンル</b><small>GENRE</small></button><button class="tl red s" data-go="search" data-m="era"><b>あの頃</b><small>ERA</small></button><button class="tl orange s" data-go="rank"><b>ランキング</b><small>RANKING</small></button></div>
       ${this.nowCard()}${this.queueCard()}`},
   t_score(){const st=this.st();return this.nowCard()+`<div class="card"><div class="sw"><span>採点する</span><input type="checkbox" data-set="scoring" ${st.scoring?'checked':''}></div>
       <div class="mini">音程・リズム・安定性・表現力で採点します。</div></div>`},
+  t_rank(){if(!this._rk||Date.now()-this._rkT>15000){this._rkT=Date.now();KB.getScores(null,30).then(l=>{this._rk=l;if(this.tab==='rank')this.render()}).catch(()=>{this._rk=[]})}
+    const l=this._rk;return `<div class="card"><h3>高得点ランキング</h3>${!l?'<div class="mini">読み込み中…</div>':l.length?l.map((x,i)=>`<div class="item"><span>${i+1}</span><div class="m"><b>${esc(x.title)}</b><small>${esc(x.artist||'')}　${esc(x.rank||'')}</small></div><b style="color:#d3202a;font-size:18px">${(+x.score).toFixed(2)}</b></div>`).join(''):'<div class="mini">まだ記録がありません</div>'}</div>`},
   t_queue(){return this.nowCard()+this.queueCard()},
   t_hist(){const h=store.get('hist',[]).map(n=>SONGS[n]).filter(Boolean);
     return `<div class="card"><h3>りれき</h3>${h.map(s=>`<div class="item"><div class="m"><b>${esc(s.title)}</b><small>${esc(s.artist||'')}　No.${esc(s.no)}</small></div><button class="btn sm gray" data-act="resw" data-no="${s.no}">見るだけ</button><button class="btn sm pink" data-act="res" data-no="${s.no}">予約</button></div>`).join('')||'<div class="mini">まだありません</div>'}</div>`},
@@ -2166,7 +2240,7 @@ const Remote={tab:'home',smode:'title',fa:null,num:'',R:{},q:'',reg:null,
       <div class="mini">音程${n.score.pitch} / リズム${n.score.rhythm} / 安定性${n.score.stability} / 表現力${n.score.expr}</div>`:''}</div>`},
   queueCard(){const q=this.R.queue||[];
     return `<div class="card"><h3 style="display:flex;align-items:center;justify-content:space-between">予約リスト（${q.length}曲）<button class="btn sm pink" data-act="qclr">全て消す（リセット）</button></h3>${q.length?q.map((x,i)=>`<div class="item"><span>${i+1}</span><div class="m"><b>${esc(x.title)}</b><small>${esc(x.artist)}　No.${esc(x.no)}${x.watch?'　【見るだけ】':''}</small></div>
-      ${i>0?`<button class="btn sm gray" data-act="top" data-id="${x.id}">先頭へ</button>`:''}<button class="btn sm pink" data-act="del" data-id="${x.id}">取消</button></div>`).join(''):'<div class="mini">なし</div>'}</div>`},
+      ${i>0?`<button class="btn sm gray" data-act="top" data-id="${x.id}">先頭へ</button><button class="btn sm gray" data-act="qup" data-id="${x.id}">↑</button>`:''}${i<q.length-1?`<button class="btn sm gray" data-act="qdn" data-id="${x.id}">↓</button>`:''}<button class="btn sm pink" data-act="del" data-id="${x.id}">取消</button></div>`).join(''):'<div class="mini">なし</div>'}</div>`},
   t_num(){const s=SONGS[this.num];
     return `<div class="card"><div class="disp">${esc(this.num)||'------'}</div><div class="dsub">${this.num?(s?esc(s.title)+' / '+esc(s.artist||''):'該当なし'):'曲番号を入力'}</div>
       <div class="npad">${[1,2,3,4,5,6,7,8,9].map(n=>`<button data-act="d" data-v="${n}">${n}</button>`).join('')}
@@ -2175,16 +2249,17 @@ const Remote={tab:'home',smode:'title',fa:null,num:'',R:{},q:'',reg:null,
     const plain=l=>strip((l||'').replace(/\[[^\]]*\]|<[^>]*>/g,'')).toLowerCase();
     const ph={title:'曲名で検索',artist:'歌手名で検索',kw:'曲名・歌手・番号で検索',lyr:'歌詞の一部を入力',all:'絞り込み'}[m]||'検索';
     const inp=`<input id="sq" placeholder="${ph}" value="${esc(this.q)}">`;
-    if(m==='artist'&&!this.fa){const as=[...new Set(all.map(s=>s.artist||'(歌手なし)'))].filter(a=>!q||a.toLowerCase().includes(q)).sort();
-      return inp+`<div class="card" style="margin-top:12px">${as.map(a=>`<div class="item" data-act="art" data-a="${encodeURIComponent(a)}" style="cursor:pointer"><div class="m"><b>${esc(a)}</b><small>${all.filter(s=>(s.artist||'(歌手なし)')===a).length}曲</small></div>›</div>`).join('')||'<div class="mini">該当なし</div>'}</div>`}
+    const G={artist:s=>s.artist||'(歌手なし)',genre:s=>s.genre||'(未設定)',era:s=>s.year?Math.floor(s.year/10)*10+'年代':'(不明)'}[m],GL={artist:'歌手',genre:'ジャンル',era:'年代'}[m];
+    if(G&&!this.fa){const as=[...new Set(all.map(G))].filter(a=>!q||a.toLowerCase().includes(q)).sort();
+      return inp+`<div class="card" style="margin-top:12px">${as.map(a=>`<div class="item" data-act="art" data-a="${encodeURIComponent(a)}" style="cursor:pointer"><div class="m"><b>${esc(a)}</b><small>${all.filter(s=>G(s)===a).length}曲</small></div>›</div>`).join('')||'<div class="mini">該当なし</div>'}</div>`}
     let f=all;
-    if(m==='artist')f=all.filter(s=>(s.artist||'(歌手なし)')===this.fa);
+    if(G)f=all.filter(s=>G(s)===this.fa);
     else if(m==='title')f=all.filter(s=>!q||s.title.toLowerCase().includes(q));
     else if(m==='lyr')f=q?all.filter(s=>plain(s.lrc).includes(q)):[];
     else f=all.filter(s=>!q||(s.title+' '+(s.artist||'')+' '+s.no).toLowerCase().includes(q));
     f=f.slice(0,80);
-    return (m==='artist'?`<div class="mini" style="margin-bottom:6px">歌手: <b>${esc(this.fa)}</b>　<a href="#" data-act="artback">一覧に戻る</a></div>`:inp)+`<div class="card" style="margin-top:12px">${f.map(s=>`<div class="item"><div class="m"><b>${esc(s.title)}</b><small>${esc(s.artist||'')}　No.${esc(s.no)}${s.pitch&&s.pitch.length?'':'　(音程なし)'}</small></div>
-      <button class="btn sm gray" data-act="resw" data-no="${s.no}">見るだけ</button><button class="btn sm pink" data-act="res" data-no="${s.no}">予約</button></div>`).join('')||`<div class="mini">${m==='lyr'&&!q?'歌詞の一部を入力してください':'該当なし'}</div>`}</div>`},
+    return (G?`<div class="mini" style="margin-bottom:6px">${GL}: <b>${esc(this.fa)}</b>　<a href="#" data-act="artback">一覧に戻る</a></div>`:inp)+`<div class="card" style="margin-top:12px">${f.map(s=>`<div class="item"><div class="m"><b>${esc(s.title)}</b><small>${esc(s.artist||'')}　No.${esc(s.no)}${s.pitch&&s.pitch.length?'':'　(音程なし)'}</small></div>
+      <button class="btn sm gray" data-act="resw" data-no="${s.no}">見るだけ</button><button class="btn sm gray" data-act="next" data-no="${s.no}">次に</button><button class="btn sm pink" data-act="res" data-no="${s.no}">予約</button></div>`).join('')||`<div class="mini">${m==='lyr'&&!q?'歌詞の一部を入力してください':'該当なし'}</div>`}</div>`},
   t_ctrl(){const n=this.R.now||{},st=this.st();
     const no=n.no,off=no&&SONGS[no]?(SONGS[no].lrcOffset||0):0;
     return `<div class="card"><h3>歌詞のタイミング調整（演奏中の曲）</h3><div style="text-align:center;font-size:26px;font-weight:900;color:#d3202a" id="offV">${off>0?'+':''}${off.toFixed(1)}秒</div>
@@ -2214,7 +2289,9 @@ const Remote={tab:'home',smode:'title',fa:null,num:'',R:{},q:'',reg:null,
       <div class="mini">曲データは Firestore の karaoke_songs に保存され、全端末で共有されます。音源・歌詞は権利者の許諾の範囲でご利用ください。</div>`},
   regForm(){const r=this.reg,a=r.audio||{type:'file'},mt=r.mvType||(r.mvUrl?'file':r.mvId?'yt':'none');
     return `<div class="card"><h3>曲情報</h3><input id="r_no" placeholder="曲番号（空欄で自動）" value="${esc(r.no)}" inputmode="numeric" style="margin-bottom:8px">
-      <input id="r_title" placeholder="曲名" value="${esc(r.title)}" style="margin-bottom:8px"><input id="r_artist" placeholder="歌手" value="${esc(r.artist)}"></div>
+      <input id="r_title" placeholder="曲名" value="${esc(r.title)}" style="margin-bottom:8px"><input id="r_artist" placeholder="歌手" value="${esc(r.artist)}" style="margin-bottom:8px">
+      <select id="r_genre" style="margin-bottom:8px"><option value="">ジャンル（未設定）</option>${['J-POP','アニメ','ボカロ','演歌','ロック','洋楽','童謡','その他'].map(g=>`<option ${r.genre===g?'selected':''}>${g}</option>`).join('')}</select>
+      <input id="r_year" placeholder="発売年（例 1995）" inputmode="numeric" value="${esc(r.year||'')}"></div>
       <div class="card"><h3>音源</h3><select id="r_atype" style="margin-bottom:8px"><option value="file" ${a.type==='file'?'selected':''}>ファイル（mp3・mp4・m4a・wavなど）</option><option value="yt" ${a.type==='yt'?'selected':''}>YouTube（音声もYouTube）</option></select>
       <div id="r_afile" class="${a.type==='file'?'':'hidden'}"><input id="r_aurl" placeholder="音源のURL（またはファイルを選んでアップロード）" value="${esc(a.url||'')}"><input type="file" id="r_upl" accept="audio/*,video/*,.mp3,.mp4,.m4a,.wav,.aac,.ogg,.webm" style="margin-top:8px"><div class="mini" id="r_prog"></div></div>
       <div id="r_ayt" class="${a.type==='yt'?'':'hidden'}"><input id="r_ytid" placeholder="YouTubeのURLまたは動画ID" value="${esc(a.ytId||'')}"></div>
@@ -2230,7 +2307,7 @@ const Remote={tab:'home',smode:'title',fa:null,num:'',R:{},q:'',reg:null,
       <input type="file" id="r_vocal" accept="audio/*,video/*" class="hidden"><div class="mini" id="r_pstat">音程ガイドが無い曲は、リズム・安定性・表現力だけで採点します。</div></div>
       <div class="row"><button class="btn big" data-act="regsave" style="flex:2">保存</button><button class="btn big gray" data-act="regcancel" style="flex:1">戻る</button></div>`},
   readForm(){const r=this.reg;if(!$('#r_title'))return;
-    r.no=$('#r_no').value.trim();r.title=$('#r_title').value.trim();r.artist=$('#r_artist').value.trim();r.lrc=$('#r_lrc').value;r.lrcOffset=parseFloat($('#r_off').value)||0;const mt=$('#r_mvtype').value;r.mvType=mt;r.mvId=mt==='yt'?ytId($('#r_mv').value):'';r.mvUrl=mt==='file'?$('#r_mvurl').value.trim():'';r.mvAudio=mt==='none'?'song':$('#r_mvaudio').value;
+    r.no=$('#r_no').value.trim();r.title=$('#r_title').value.trim();r.artist=$('#r_artist').value.trim();r.genre=$('#r_genre').value;r.year=parseInt($('#r_year').value)||0;r.lrc=$('#r_lrc').value;r.lrcOffset=parseFloat($('#r_off').value)||0;const mt=$('#r_mvtype').value;r.mvType=mt;r.mvId=mt==='yt'?ytId($('#r_mv').value):'';r.mvUrl=mt==='file'?$('#r_mvurl').value.trim():'';r.mvAudio=mt==='none'?'song':$('#r_mvaudio').value;
     const type=$('#r_atype').value;r.audio=type==='yt'?{type:'yt',ytId:ytId($('#r_ytid').value)}:{type:'file',url:$('#r_aurl').value.trim()}},
   bind(b){
     b.onclick=async e=>{
@@ -2252,6 +2329,8 @@ const Remote={tab:'home',smode:'title',fa:null,num:'',R:{},q:'',reg:null,
       else if(a==='gow'){this.reserve(this.num,true)}
       else if(a==='del'){this.room.tx(d=>({queue:nq(d.queue).filter(x=>x.id!==t.dataset.id)}))}
       else if(a==='qclr'){if(confirm('予約を全て消しますか？（演奏中の曲は止まりません）'))this.room.patch({queue:[]})}
+      else if(a==='qup'||a==='qdn'){const d=a==='qup'?-1:1;this.room.tx(dd=>{const q=nq(dd.queue),i=q.findIndex(y=>y.id===t.dataset.id),j=i+d;if(i<0||j<0||j>=q.length)return null;[q[i],q[j]]=[q[j],q[i]];return{queue:q}})}
+      else if(a==='next'){this.reserve(t.dataset.no,false,true)}
       else if(a==='top'){this.room.tx(d=>{const q=nq(d.queue),x=q.find(y=>y.id===t.dataset.id);if(!x)return null;return{queue:[x,...q.filter(y=>y!==x)]}})}
       else if(a==='pp'){this.cmd((this.R.now||{}).status==='paused'?'resume':'pause')}
       else if(a==='skip'){this.cmd('skip')}
