@@ -1166,7 +1166,7 @@ function toggleFS(){const d=document,e=d.documentElement,on=d.fullscreenElement|
     else{const f=e.requestFullscreen||e.webkitRequestFullscreen;if(!f)throw 0;const r=f.call(e);r&&r.catch&&r.catch(()=>alert(msg))}}
   catch(x){alert(msg)}}
 ['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,()=>document.body.classList.toggle('isfs',!!(document.fullscreenElement||document.webkitFullscreenElement))));
-const VERSION='3.0.0',VERSION_DATE='2026-12-23';
+const VERSION='3.0.1',VERSION_DATE='2026-12-23';
 document.addEventListener('DOMContentLoaded',()=>{const v=document.getElementById('verTag');if(v)v.textContent='Karaoke v'+VERSION});
 const DEFAULT_SETTINGS={musicVol:100,micVol:100,echoVol:100,sfxVol:100,mv:true,scoring:true,latency:150,micSource:'auto',monitorHostMic:false,hostAEC:false,duet:false,vc:'none'};
 const VC_LIST=[['none','なし'],['hi','高い声'],['kids','こども'],['helium','ヘリウム'],['lo','低い声'],['oyaji','おじさん'],['demon','魔王'],['robot','ロボット'],['alien','宇宙人'],['harm','ハモり上'],['harml','ハモり下'],['chorus','合唱'],['yama','やまびこ'],['hall','ホール'],['trem','ふるえ'],['vib','ビブラート'],['radio','ラジオ'],['tel','電話'],['mega','メガホン']];
@@ -1428,12 +1428,12 @@ class FireBackend{
     if(file.size>MAX)throw new Error('ファイルが大きすぎます（'+Math.round(file.size/1048576)+'MB。上限30MB）。短くするか圧縮してください');
     const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6),n=Math.ceil(file.size/CH),ref=this.db.collection('karaoke_files').doc(id);
     await ref.set({name,type:file.type||'',size:file.size,n,t:Date.now()});
-    let next=0,done=0;   // 6本並列でアップロード
+    let next=0,done=0;   // 16本並列でアップロード
     const worker=async()=>{while(next<n){const i=next++;
       const u8=new Uint8Array(await file.slice(i*CH,(i+1)*CH).arrayBuffer());
       await ref.collection('chunks').doc(String(i).padStart(4,'0')).set({i,d:firebase.firestore.Blob.fromUint8Array(u8)});
       onProg&&onProg(++done/n)}};
-    await Promise.all(Array.from({length:Math.min(6,n)},worker));
+    await Promise.all(Array.from({length:Math.min(16,n)},worker));
     return 'fs:'+id;
   }
   async fetchFile(id){
@@ -2472,7 +2472,7 @@ const Remote={tab:'home',smode:'title',fa:null,num:'',R:{},q:'',reg:null,
       if(t.id==='r_vocal'&&t.files[0]){this.genPitch(t.files[0])}
       if(t.id==='bkf'&&t.files[0]){this.restore(t.files[0]);t.value=''}};
   },
-  async upload(f,target,prog){const p=$('#'+prog);try{p.textContent='アップロード中…';const url=await this.backend.upload(f,f.name,v=>p.textContent='アップロード中 '+Math.round(v*100)+'%');
+  async upload(f,target,prog){const p=$('#'+prog);try{p.textContent='アップロード中…';const url=await this.backend.upload(f,f.name,v=>{const t0=p._t0||(p._t0=Date.now()),el=(Date.now()-t0)/1000,sp=f.size*v/1048576/Math.max(el,0.5);p.textContent='アップロード中 '+Math.round(v*100)+'%（'+sp.toFixed(1)+'MB/秒'+(v>0.05&&v<1?'・あと約'+Math.ceil(el*(1-v)/v)+'秒':'')+'）';if(v>=1)p._t0=0});
       $('#'+target).value=url;p.textContent='完了'+(this.backend.kind==='local'?'（ローカルモードでは再読込すると無効になります）':'')}catch(e){p.textContent='失敗: '+e.message+'（URLを直接入力することもできます）'}},
   async saveReg(){
     const r=this.reg;if(!r.title){alert('曲名を入力してください');return}
