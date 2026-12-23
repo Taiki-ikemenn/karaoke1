@@ -123,6 +123,16 @@ body.host #verTag{display:block}
 
 
 /* ===== 本体: JOYSOUND風 ===== */
+#hProg{position:absolute;left:0;right:0;top:13.7vh;height:.7vh;background:rgba(0,0,0,.5);z-index:3}
+#hProg i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff8a3c,#ff3d5e)}
+#hPitch{background:linear-gradient(rgba(3,20,50,.55),rgba(3,20,50,.35));border-top:.3vh solid rgba(143,178,230,.5);border-bottom:.3vh solid rgba(143,178,230,.5)}
+#hLyr{background:rgba(3,20,50,.35)}
+#hLoad{position:absolute;inset:0;z-index:30;background:radial-gradient(ellipse at 50% 50%,#1d6fb8 0%,#0b2f63 55%,#040d1c 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+#hLoad .spin{width:14vh;height:14vh;border-radius:50%;border:1.6vh solid rgba(255,255,255,.2);border-top-color:#ff3d5e;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+#hLoad .lt{font-size:6vh;font-weight:900;margin-top:4vh;max-width:86vw}
+#hLoad .ls{font-size:3.2vh;color:#cfe4ff;margin-top:2vh}
+
 #host{background:radial-gradient(ellipse at 50% 110%,#1d6fb8 0%,#0b2f63 48%,#061428 100%)}
 #hHdr{background:linear-gradient(#3a3a3a,#1c1c1c);border-bottom:.7vh solid #d3202a;box-shadow:0 .6vh 2vh rgba(0,0,0,.6)}
 #hHdr::after{background:linear-gradient(rgba(255,255,255,.14),rgba(255,255,255,0))}
@@ -198,6 +208,7 @@ body.host #verTag{display:block}
     <div id="hTitle">---</div><div id="hArtist"></div>
     <div id="hRight"><div>接続番号 <b id="hCode">----</b></div><div id="hCnt"></div></div>
   </div>
+  <div id="hProg"><i></i></div>
   <div id="hPitch"><canvas id="pitchCv"></canvas></div>
   <div id="hLyr"><div id="dots" class="hidden"><i></i><i></i><i></i></div>
     <div class="ly" id="ly0"></div><div class="ly" id="ly1"></div></div>
@@ -223,6 +234,7 @@ body.host #verTag{display:block}
     <div class="row"><canvas id="radar" width="400" height="400"></canvas>
       <div id="bars"></div></div>
   </div>
+  <div id="hLoad" class="hidden"><div class="spin"></div><div class="lt" id="loadTitle"></div><div class="ls" id="loadMsg">読み込み中…</div></div>
   <div id="startOv">
     <h1 style="margin:0;font-size:8vh;letter-spacing:.2em">KARAOKE</h1>
     <p>本体モード。音を出すため、一度だけ下のボタンを押してください。<br>本体マイクを使う場合はマイクの許可も求められます（リモコンからマイク端末を使うなら拒否してOK）。</p>
@@ -272,7 +284,7 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const clean=o=>JSON.parse(JSON.stringify(o));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const VERSION='1.2.0',VERSION_DATE='2026-12-23';
+const VERSION='1.3.0',VERSION_DATE='2026-12-23';
 document.addEventListener('DOMContentLoaded',()=>{const v=document.getElementById('verTag');if(v)v.textContent='Karaoke v'+VERSION});
 const DEFAULT_SETTINGS={musicVol:100,micVol:100,echoVol:100,sfxVol:100,mv:true,scoring:true,latency:150,micSource:'auto',monitorHostMic:false};
 
@@ -613,7 +625,7 @@ class Engine{
     const c=this.ctx=new(window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});
     // 最終段リミッター（150%まで上げても割れない・突然の大音量を抑える）
     const lim=this.master=c.createDynamicsCompressor();
-    lim.threshold.value=-4;lim.knee.value=0;lim.ratio.value=20;lim.attack.value=0.002;lim.release.value=0.09;
+    lim.threshold.value=-3;lim.knee.value=6;lim.ratio.value=6;lim.attack.value=0.003;lim.release.value=0.15;
     lim.connect(c.destination);
     this.musicGain=c.createGain();this.musicGain.connect(lim);
     this.sfxGain=c.createGain();this.sfxGain.connect(lim);
@@ -623,7 +635,8 @@ class Engine{
     const cp=this.micComp=c.createDynamicsCompressor();
     cp.threshold.value=-26;cp.knee.value=14;cp.ratio.value=3.5;cp.attack.value=0.005;cp.release.value=0.2;
     this.micGain=c.createGain();
-    hp.connect(sh);sh.connect(cp);cp.connect(this.micGain);this.micGain.connect(lim);
+    const ml=c.createDynamicsCompressor();ml.threshold.value=-10;ml.knee.value=0;ml.ratio.value=20;ml.attack.value=0.002;ml.release.value=0.1;   // 声のピークだけ抑えて、オケを潰さない
+    hp.connect(sh);sh.connect(cp);cp.connect(this.micGain);this.micGain.connect(ml);ml.connect(lim);
     // エコー: プリディレイ40ms → 暗めの残響 → 3kHz以上カット → 250Hz以下カット（キンキン対策）
     const pre=c.createDelay(0.2);pre.delayTime.value=0.04;
     const conv=c.createConvolver();conv.buffer=this.makeIR();
@@ -643,11 +656,11 @@ class Engine{
   }
   apply(s){
     if(!this.ctx)return;const t=this.ctx.currentTime;
-    this.musicGain.gain.setTargetAtTime(s.musicVol/100,t,0.05);
+    this.musicGain.gain.setTargetAtTime(s.musicVol/100*0.85,t,0.05);
     this.sfxGain.gain.setTargetAtTime(s.sfxVol/100,t,0.05);
     this.echoGain.gain.setTargetAtTime(0.12*s.echoVol/100,t,0.05);
     const mon=this.micLabel==='host'&&!s.monitorHostMic?0:1;
-    this.micGain.gain.setTargetAtTime(mon*s.micVol/100,t,0.05);
+    this.micGain.gain.setTargetAtTime(mon*s.micVol/100*0.8,t,0.05);
   }
   setMic(stream,label){
     this.micNodes.forEach(n=>{try{n.disconnect()}catch(e){}});this.micNodes=[];
@@ -679,18 +692,21 @@ class Player{
     wrap.innerHTML='<div id="ytHost"></div>';wrap.className='off';
     this.mvEl=null;this.clock=false;this.buf=null;
     if(a.type==='synth'){this.clock=true;this.clockDur=song.dur}
+    this.onstatus&&this.onstatus('ファイルを取得中…（初回は時間がかかります）');
     const mvUrl=await resolveFile(song.mvUrl),mvA=song.mvAudio==='mv'&&(mvUrl||song.mvId);
     if(mvA&&!mvUrl){this.kind='yt';await this.loadYT(ytId(song.mvId),st,false,st.mv);return}   // MVがYouTubeで音声もMV
-    const aUrl=mvA?mvUrl:(a.type==='file'?await resolveFile(a.url):'');
+    const aUrl=mvA?mvUrl:(a.type==='file'?await resolveFile(a.url):'');this.onstatus&&this.onstatus('音源を読み込み中…');
     if(mvA)this.kind='file';
     if(mvA||a.type==='file')await this.loadAudio(aUrl,st);
     else if(a.type==='yt')await this.loadYT(ytId(a.ytId||a.url),st,false,st.mv);
     if((a.type!=='yt'||mvA)&&st.mv){
+      this.onstatus&&this.onstatus('MVを準備中…');
       if(mvUrl)await this.loadMvFile(mvUrl);
       else if(song.mvId&&!mvA)this.mv=await this.loadYT(song.mvId,st,true,true,true)}
   }
   async loadAudio(url,st){   // iPadでも確実に鳴るよう、まずWebAudioにデコードして再生する
-    try{const ab=await(await fetch(url)).arrayBuffer();
+    this.onstatus&&this.onstatus('音源を読み込み中…');
+    try{const ab=await(await fetch(url)).arrayBuffer();this.onstatus&&this.onstatus('音源を準備中…');
       this.buf=await new Promise((res,rej)=>{const p=this.e.ctx.decodeAudioData(ab,res,rej);p&&p.catch&&p.catch(rej)});
       this.clock=true;this.clockDur=this.buf.duration}
     catch(e){console.warn('buffer load failed, fallback',e);this.buf=null;await this.loadFile(url,st)}
@@ -758,7 +774,7 @@ class Player{
     if(this.e.ctx&&this.e.ctx.state==='suspended')this.e.ctx.resume();
   }
   time(){
-    if(this.clock&&this.t0!=null){const t=Math.max(0,this.e.ctx.currentTime-this.t0);
+    if(this.clock&&this.t0!=null){const t=Math.max(0,this.e.ctx.currentTime-(this.e.ctx.outputLatency||0)-this.t0);
       if(this.mvEl&&this.playing&&Math.abs(this.mvEl.currentTime-t)>0.5)try{this.mvEl.currentTime=t}catch(e){}
       if(t>this.clockDur+0.3&&!this.ended)this.fin();return t}
     if(this.el){const t=this.el.currentTime;
@@ -767,7 +783,7 @@ class Player{
     if(this.yt)try{return this.yt.getCurrentTime()}catch(e){}
     return 0;
   }
-  dur(){if(this.clock)return this.clockDur||this.song.dur||0;if(this.el&&isFinite(this.el.duration))return this.el.duration;
+  dur(){if(!this.song)return 0;if(this.clock)return this.clockDur||this.song.dur||0;if(this.el&&isFinite(this.el.duration))return this.el.duration;
     if(this.yt)try{return this.yt.getDuration()}catch(e){}return this.song.dur||0}
   scheduleSynth(){ // デモ曲のオケ: ベース+和音+クリック
     const c=this.e.ctx,t0=this.t0,B=0.6,song=this.song;this.synthNodes=[];
@@ -882,14 +898,17 @@ const Host={
   async begin(e){
     const song=SONGS[e.no];if(!song)throw new Error('曲 '+e.no+' が見つかりません');
     const st=this.settings;
-    this.S={song,entry:e,lines:parseLrc(song.lrc),notes:(song.pitch||[]).map(n=>({...n,hits:[]})),paused:false,trail:[],live:0};
+    this.S={song,entry:e,lines:parseLrc(song.lrc),notes:(song.pitch||[]).map(n=>({...n,hits:[]})),paused:false,trail:[],live:0,loading:true};
+    $('#loadTitle').textContent=song.title;$('#loadMsg').textContent='読み込み中…';$('#hLoad').classList.remove('hidden');this.publish({status:'loading'});
+    this.player.onstatus=m=>{$('#loadMsg').textContent=m};
     this.frames=[];
     $('#hNo').textContent='No.'+song.no;$('#hTitle').textContent=song.title;$('#hArtist').textContent=song.artist||'';
     $('#hIdle').classList.add('hidden');$('#hRes').classList.add('hidden');
     this.setLines(0);
     this.engine.apply(st);
     this.player.onended=()=>this.finish(true);
-    await this.player.load(song,st);
+    try{await this.player.load(song,st)}finally{$('#hLoad').classList.add('hidden')}
+    if(!this.S)return;this.S.loading=false;
     this.S.range=this.pitchRange();
     this.player.play();this.publish();
     if(this.pubT)clearInterval(this.pubT);this.pubT=setInterval(()=>this.publish(),1000);
@@ -901,7 +920,7 @@ const Host={
     this.room.patch({now:{status:extra&&extra.status||(S?(S.paused?'paused':'playing'):'idle'),no:S?S.song.no:'',title:S?S.song.title:'',artist:S?S.song.artist||'':'',
       pos:S?+this.player.time().toFixed(1):0,dur:S?+(this.player.dur()||0).toFixed(1):0,score:extra&&extra.score||null,t:Date.now()}});
   },
-  showIdle(){$('#hIdle').classList.remove('hidden');$('#hRes').classList.add('hidden');$('#mvWrap').className='off';
+  showIdle(){$('#hIdle').classList.remove('hidden');$('#hLoad').classList.add('hidden');$('#hRes').classList.add('hidden');$('#mvWrap').className='off';
     $('#hNo').textContent='No.------';$('#hTitle').textContent='---';$('#hArtist').textContent='';
     $('#ly0').innerHTML=$('#ly1').innerHTML='';$('#dots').classList.add('hidden');
     $('#idleQ').style.color='';$('#hMeter i').style.width='0';this.publish({status:'idle'})},
@@ -910,7 +929,7 @@ const Host={
     this.player.onended=null;const frames=this.frames;this.player.stop();
     const sc=this.settings.scoring&&natural&&frames.filter(f=>f.m!=null).length>40;
     if(!sc){this.showIdle();this.maybeStartNext();return}
-    const r=scoreSong(S.notes,frames,S.lines);
+    const off=(SONGS[S.song.no]||S.song).lrcOffset||0,r=scoreSong(S.notes,frames,S.lines.map(l=>({...l,t:l.t+off,end:l.end+off})));
     this.showResult(S,r);
   },
   async showResult(S,r){
@@ -950,7 +969,7 @@ const Host={
   },
   /* ---- 25msごとのマイク解析 ---- */
   tick(){
-    const S=this.S;if(!S||S.paused||!this.engine.micNodes.length)return;
+    const S=this.S;if(!S||S.loading||S.paused||!this.engine.micNodes.length)return;
     const e=this.engine;e.analyser.getFloatTimeDomainData(e.buf);
     const p=detectPitch(e.buf,e.ctx.sampleRate);
     const t=this.player.time()-this.settings.latency/1000;
@@ -967,8 +986,9 @@ const Host={
   setLines(page){this.page=page;},
   drawLoop(){
     const loop=()=>{requestAnimationFrame(loop);const S=this.S;if(!S)return;
-      const t=this.player.time()||0;
-      this.drawLyrics(S,t);this.drawPitch(S,t)};
+      const t=this.player.time()||0,off=(SONGS[S.song.no]||S.song).lrcOffset||0,du=this.player.dur()||0;
+      $('#hProg i').style.width=(du?Math.min(100,t/du*100):0)+'%';
+      this.drawLyrics(S,t-off);this.drawPitch(S,t)};
     loop();
   },
   drawLyrics(S,t){
@@ -1117,7 +1137,7 @@ const Remote={tab:'home',smode:'title',fa:null,num:'',R:{},q:'',reg:null,
     const b=$('#rBody'),sub=['search','num','hist','reg','data'].includes(this.tab),top=sub?'home':this.tab;
     document.querySelectorAll('#rTop [data-t]').forEach(x=>x.classList.toggle('on',x.dataset.t===top));
     const sc=b.scrollTop;b.innerHTML=(sub?'<button class="btn sm gray" data-go="home" style="margin-bottom:10px">‹ 曲を選ぶに戻る</button>':'')+this['t_'+this.tab]();b.scrollTop=sc;this.bind(b);this.bar()},
-  bar(){const n=this.R.now||{};$('#rNowT').textContent=n.no?({playing:'演奏中',paused:'一時停止中',result:'採点結果'}[n.status]||'')+'　'+n.title:'曲を予約してください';
+  bar(){const n=this.R.now||{};$('#rNowT').textContent=n.no?({loading:'読み込み中',playing:'演奏中',paused:'一時停止中',result:'採点結果'}[n.status]||'')+'　'+n.title:'曲を予約してください';
     $('#bPP').textContent=n.status==='paused'?'再開':'一時停止'},
   t_home(){return `<div class="tiles"><button class="tl blue" data-go="search" data-m="title"><b>曲名</b><small>SONG</small></button><button class="tl red" data-go="search" data-m="artist"><b>歌手名</b><small>ARTIST</small></button>
       <button class="tl teal m" data-go="search" data-m="kw"><b>キーワードで探す</b><small>KEYWORD</small></button><button class="tl orange m" data-go="search" data-m="lyr"><b>歌詞から探す</b><small>LYRICS</small></button></div>
@@ -1154,7 +1174,7 @@ const Remote={tab:'home',smode:'title',fa:null,num:'',R:{},q:'',reg:null,
       m.textContent='復元しました（'+j.songs.length+'曲）'}
     catch(e){m.textContent='失敗: '+e.message}},
   nowCard(){const n=this.R.now||{};
-    const stt={playing:'演奏中',paused:'一時停止',result:'採点結果',idle:'待機中'}[n.status]||'待機中';
+    const stt={loading:'読み込み中',playing:'演奏中',paused:'一時停止',result:'採点結果',idle:'待機中'}[n.status]||'待機中';
     return `<div class="card"><h3>${stt}</h3>${n.no?`<b>${esc(n.title)}</b><br><small class="mini">${esc(n.artist)}　${Math.floor(n.pos/60)}:${String(Math.floor(n.pos%60)).padStart(2,'0')} / ${Math.floor(n.dur/60)}:${String(Math.floor(n.dur%60)).padStart(2,'0')}</small>`:'<span class="mini">曲を予約してください</span>'}
       ${n.status==='result'&&n.score?`<div style="font-size:30px;font-weight:900;color:#ffd23f;margin-top:6px">${n.score.total.toFixed(2)}点 <small style="font-size:16px">RANK ${n.score.rank}</small></div>
       <div class="mini">音程${n.score.pitch} / リズム${n.score.rhythm} / 安定性${n.score.stability} / 表現力${n.score.expr}</div>`:''}</div>`},
@@ -1180,7 +1200,10 @@ const Remote={tab:'home',smode:'title',fa:null,num:'',R:{},q:'',reg:null,
     return (m==='artist'?`<div class="mini" style="margin-bottom:6px">歌手: <b>${esc(this.fa)}</b>　<a href="#" data-act="artback">一覧に戻る</a></div>`:inp)+`<div class="card" style="margin-top:12px">${f.map(s=>`<div class="item"><div class="m"><b>${esc(s.title)}</b><small>${esc(s.artist||'')}　No.${esc(s.no)}${s.pitch&&s.pitch.length?'':'　(音程なし)'}</small></div>
       <button class="btn sm pink" data-act="res" data-no="${s.no}">予約</button></div>`).join('')||`<div class="mini">${m==='lyr'&&!q?'歌詞の一部を入力してください':'該当なし'}</div>`}</div>`},
   t_ctrl(){const n=this.R.now||{},st=this.st();
-    return this.t_set0()+`<div class="card"><div class="sw"><span>MV（背景に動画）</span><input type="checkbox" data-set="mv" ${st.mv?'checked':''}></div>
+    const no=n.no,off=no&&SONGS[no]?(SONGS[no].lrcOffset||0):0;
+    return `<div class="card"><h3>歌詞のタイミング調整（演奏中の曲）</h3><div style="text-align:center;font-size:26px;font-weight:900;color:#d3202a" id="offV">${off>0?'+':''}${off.toFixed(1)}秒</div>
+      <div class="row" style="flex-wrap:wrap;justify-content:center;margin-top:8px">${[-1,-0.5,-0.1,0.1,0.5,1].map(d=>`<button class="btn sm" data-act="off" data-d="${d}">${d>0?'+':''}${d}</button>`).join('')}<button class="btn sm gray" data-act="off" data-d="0">リセット</button></div>
+      <div class="mini" style="margin-top:6px">歌詞が音より早い → ＋ ／ 遅い → −。曲ごとに保存されます。</div></div>`+this.t_set0()+`<div class="card"><div class="sw"><span>MV（背景に動画）</span><input type="checkbox" data-set="mv" ${st.mv?'checked':''}></div>
       <div class="sw"><span>採点</span><input type="checkbox" data-set="scoring" ${st.scoring?'checked':''}></div></div>
       <div class="card"><h3>マイク</h3><button class="btn big ${MicClient.on?'pink':''}" data-act="mic">${MicClient.on?'このスマホのマイクをOFF':'このスマホをマイクにする'}</button>
       <div class="lvl"><i id="rLvl"></i></div><div class="mini">${MicClient.on?(MicClient.state==='connected'?'本体に接続中。声は本体から出ます':'接続中…'):'ONにすると、この端末の声が本体に入ります'}</div></div>`+this.queueCard()},
@@ -1212,13 +1235,13 @@ const Remote={tab:'home',smode:'title',fa:null,num:'',R:{},q:'',reg:null,
       <div class="${mt==='file'?'':'hidden'}"><input id="r_mvurl" placeholder="動画のURL（またはファイルを選んでアップロード）" value="${esc(r.mvUrl||'')}"><input type="file" id="r_mvupl" accept="video/*,.mp4,.webm,.mov,.m4v" style="margin-top:8px"><div class="mini" id="r_mvprog"></div></div>
       <div class="${mt==='none'?'hidden':''}" style="margin-top:8px"><div class="mini" style="margin-bottom:4px">再生する音声</div><select id="r_mvaudio"><option value="song" ${r.mvAudio!=='mv'?'selected':''}>上の「音源」の音声を使う（MVは映像だけ）</option><option value="mv" ${r.mvAudio==='mv'?'selected':''}>MV動画の音声を使う（音源は不要）</option></select></div></div>
       <div class="card"><h3>歌詞（LRC形式）</h3><button class="btn sm" data-act="lrcsearch">LRCLIBで検索（無料）</button>
-      <textarea id="r_lrc" placeholder="[00:12.30]歌詞の1行目&#10;[00:16.80]歌詞の2行目" style="margin-top:8px">${esc(r.lrc)}</textarea></div>
+      <input id="r_off" type="number" step="0.1" placeholder="歌詞のタイミング補正（秒。＋で遅らせる）" value="${r.lrcOffset||''}" style="margin-bottom:8px"><textarea id="r_lrc" placeholder="[00:12.30]歌詞の1行目&#10;[00:16.80]歌詞の2行目" style="margin-top:8px">${esc(r.lrc)}</textarea></div>
       <div class="card"><h3>音程（${(r.pitch||[]).length}音）</h3>
       <div class="row"><button class="btn sm" data-act="pgen">ボーカル音源から自動生成</button><button class="btn sm gray" data-act="pedit">手で編集</button><button class="btn sm gray" data-act="pclr">消去</button></div>
       <input type="file" id="r_vocal" accept="audio/*,video/*" class="hidden"><div class="mini" id="r_pstat">音程ガイドが無い曲は、リズム・安定性・表現力だけで採点します。</div></div>
       <div class="row"><button class="btn big" data-act="regsave" style="flex:2">保存</button><button class="btn big gray" data-act="regcancel" style="flex:1">戻る</button></div>`},
   readForm(){const r=this.reg;if(!$('#r_title'))return;
-    r.no=$('#r_no').value.trim();r.title=$('#r_title').value.trim();r.artist=$('#r_artist').value.trim();r.lrc=$('#r_lrc').value;const mt=$('#r_mvtype').value;r.mvType=mt;r.mvId=mt==='yt'?ytId($('#r_mv').value):'';r.mvUrl=mt==='file'?$('#r_mvurl').value.trim():'';r.mvAudio=mt==='none'?'song':$('#r_mvaudio').value;
+    r.no=$('#r_no').value.trim();r.title=$('#r_title').value.trim();r.artist=$('#r_artist').value.trim();r.lrc=$('#r_lrc').value;r.lrcOffset=parseFloat($('#r_off').value)||0;const mt=$('#r_mvtype').value;r.mvType=mt;r.mvId=mt==='yt'?ytId($('#r_mv').value):'';r.mvUrl=mt==='file'?$('#r_mvurl').value.trim():'';r.mvAudio=mt==='none'?'song':$('#r_mvaudio').value;
     const type=$('#r_atype').value;r.audio=type==='yt'?{type:'yt',ytId:ytId($('#r_ytid').value)}:{type:'file',url:$('#r_aurl').value.trim()}},
   bind(b){
     b.onclick=async e=>{
@@ -1228,6 +1251,9 @@ const Remote={tab:'home',smode:'title',fa:null,num:'',R:{},q:'',reg:null,
       if(a==='art'){this.fa=decodeURIComponent(t.dataset.a);this.q='';this.render();return}
       if(a==='artback'){e.preventDefault();this.fa=null;this.render();return}
       if(a==='bk0'||a==='bk1'){this.backup(a==='bk1');return}
+      if(a==='off'){const no=(this.R.now||{}).no,sg=SONGS[no];if(!sg){alert('曲を演奏中に調整してください');return}
+        const d=+t.dataset.d,v=d===0?0:Math.round(((sg.lrcOffset||0)+d)*10)/10;sg.lrcOffset=v;
+        $('#offV').textContent=(v>0?'+':'')+v.toFixed(1)+'秒';this.backend.saveSong(clean(sg));return}
       if(a==='bkr'){$('#bkf').click();return}
       if(a==='d'){if(this.num.length<6)this.num+=t.dataset.v;this.render()}
       else if(a==='c'){this.num='';this.render()}
