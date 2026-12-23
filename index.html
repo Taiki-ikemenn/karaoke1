@@ -248,7 +248,7 @@ body.host #verTag{display:block}
     <button class="green" data-t="queue">予約確認</button><button class="blue" data-t="ctrl">音量/操作</button><button class="stop" id="rStop">演奏停止</button></div>
   <div id="rInfo"><span id="rVer"></span><button class="chip" id="rCodeBtn">接続番号 ----</button><span class="chip ng" id="rStat">本体を探し中</span></div>
   <div id="rBody"></div>
-  <div id="rBar"><div id="rNowT"></div><button class="pp" id="bPP">一時停止</button><button id="bSkip">次の曲</button></div>
+  <div id="rBar"><div id="rNowT"></div><button id="bIntro">前奏スキップ</button><button class="pp" id="bPP">一時停止</button><button id="bSkip">次の曲</button></div>
 </div>
 
 <!-- ====== マイク端末 ====== -->
@@ -284,7 +284,7 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const clean=o=>JSON.parse(JSON.stringify(o));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const VERSION='1.3.1',VERSION_DATE='2026-12-23';
+const VERSION='1.4.0',VERSION_DATE='2026-12-23';
 document.addEventListener('DOMContentLoaded',()=>{const v=document.getElementById('verTag');if(v)v.textContent='Karaoke v'+VERSION});
 const DEFAULT_SETTINGS={musicVol:100,micVol:100,echoVol:100,sfxVol:100,mv:true,scoring:true,latency:150,micSource:'auto',monitorHostMic:false};
 
@@ -749,6 +749,16 @@ class Player{
       setTimeout(()=>rej(new Error('YouTube の読み込みがタイムアウトしました')),20000);
     });
   }
+  seek(t){
+    if(this.clock&&this.buf&&this.t0!=null){const c=this.e.ctx;
+      (this.synthNodes||[]).forEach(n=>{try{n.stop()}catch(e){}});
+      const n=c.createBufferSource();n.buffer=this.buf;n.connect(this.e.musicGain);n.start(c.currentTime,Math.min(t,this.buf.duration-0.1));this.synthNodes=[n];
+      this.t0=c.currentTime-(c.outputLatency||0)*0-t}   // time()=currentTime-latency-t0
+    else if(this.el)this.el.currentTime=t;
+    else if(this.yt)try{this.yt.seekTo(t,true)}catch(e){}
+    if(this.mvEl)try{this.mvEl.currentTime=t}catch(e){}
+    if(this.mvp)try{this.mvp.seekTo(t,true)}catch(e){}
+  }
   fin(){if(this.ended)return;this.ended=true;this.onended&&this.onended()}
   setVol(st){this.vol=st.musicVol;
     if(this.el&&this.direct)this.el.volume=Math.min(1,st.musicVol/100);
@@ -885,6 +895,10 @@ const Host={
   },
   exec(c){
     if(c.type==='skip'){if(this.S)this.finish(false);else if(this.resTimer){clearTimeout(this.resTimer);this.afterResult()}}
+    else if(c.type==='skipintro'&&this.S&&!this.S.loading){
+      const S=this.S,off=(SONGS[S.song.no]||S.song).lrcOffset||0,first=[S.lines.length?S.lines[0].t+off:1e9,S.notes.length?S.notes[0].t:1e9].reduce((a,b)=>Math.min(a,b)),
+        to=first-5,now=this.player.time();
+      if(first<1e8&&to>now+1){this.player.seek(to);S.trail=[]}}
     else if(c.type==='pause'&&this.S){this.player.pause();this.S.paused=true;this.publish()}
     else if(c.type==='resume'&&this.S){this.player.resume();this.S.paused=false;this.publish()}
   },
@@ -1123,6 +1137,7 @@ const Remote={tab:'home',smode:'title',fa:null,num:'',R:{},q:'',reg:null,
     $('#rStop').onclick=()=>{if(confirm('演奏を停止して次の曲へ進みますか？'))this.cmd('skip')};
     $('#bPP').onclick=()=>this.cmd((this.R.now||{}).status==='paused'?'resume':'pause');
     $('#bSkip').onclick=()=>this.cmd('skip');
+    $('#bIntro').onclick=()=>this.cmd('skipintro');
     this.render();
   },
   typing(){const a=document.activeElement;return a&&['INPUT','TEXTAREA','SELECT'].includes(a.tagName)},
