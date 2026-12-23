@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#061033">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <title>カラオケ</title>
 <style>
 :root{--navy:#061033;--blue:#1c4fd8;--cyan:#38d7ff;--pink:#ff3d7f;--gold:#ffd23f}
@@ -83,6 +84,9 @@ textarea{min-height:110px;font-size:13px}
 
 
 /* ===== リモコン: JOYSOUND風 ===== */
+#fsHost{display:none;position:fixed;right:1vh;bottom:1vh;z-index:60;border:0;border-radius:1vh;padding:.8vh 1.6vh;font-size:2vh;background:rgba(0,0,0,.45);color:#fff;opacity:.55}
+body.host #fsHost{display:block}
+body.isfs #fsHost{display:none}
 #verTag{position:fixed;left:8px;bottom:5px;font-size:11px;color:rgba(255,255,255,.5);z-index:3;display:none;pointer-events:none}
 body.host #verTag{display:block}
 #remote{background:#ececec!important;color:#222}
@@ -198,7 +202,7 @@ body.host #verTag{display:block}
 </style>
 </head>
 <body>
-<div id="verTag"></div>
+<div id="verTag"></div><button id="fsHost" onclick="toggleFS()">全画面</button>
 
 <!-- ====== 本体 ====== -->
 <div id="host" class="hidden">
@@ -246,7 +250,7 @@ body.host #verTag{display:block}
 <div id="remote" class="hidden">
   <div id="rTop"><button class="tab" data-t="home">曲を選ぶ</button><button class="tab" data-t="score">採点</button><span class="sp"></span>
     <button class="green" data-t="queue">予約確認</button><button class="blue" data-t="ctrl">音量/操作</button><button class="stop" id="rStop">演奏停止</button></div>
-  <div id="rInfo"><span id="rVer"></span><button class="chip" id="rCodeBtn">接続番号 ----</button><span class="chip ng" id="rStat">本体を探し中</span></div>
+  <div id="rInfo"><span id="rVer"></span><button class="chip" onclick="toggleFS()">全画面</button><button class="chip" id="rCodeBtn">接続番号 ----</button><span class="chip ng" id="rStat">本体を探し中</span></div>
   <div id="rBody"></div>
   <div id="rBar"><div id="rNowT"></div><button id="bIntro">前奏スキップ</button><button class="pp" id="bPP">一時停止</button><button id="bSkip">次の曲</button></div>
 </div>
@@ -284,7 +288,12 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const clean=o=>JSON.parse(JSON.stringify(o));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const VERSION='1.4.1',VERSION_DATE='2026-12-23';
+function toggleFS(){const d=document,e=d.documentElement,on=d.fullscreenElement||d.webkitFullscreenElement,msg='この端末では全画面にできません。Safariの共有メニューから「ホーム画面に追加」して、そこから開くと全画面で使えます。';
+  try{if(on)(d.exitFullscreen||d.webkitExitFullscreen).call(d);
+    else{const f=e.requestFullscreen||e.webkitRequestFullscreen;if(!f)throw 0;const r=f.call(e);r&&r.catch&&r.catch(()=>alert(msg))}}
+  catch(x){alert(msg)}}
+['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,()=>document.body.classList.toggle('isfs',!!(document.fullscreenElement||document.webkitFullscreenElement))));
+const VERSION='1.5.0',VERSION_DATE='2026-12-23';
 document.addEventListener('DOMContentLoaded',()=>{const v=document.getElementById('verTag');if(v)v.textContent='Karaoke v'+VERSION});
 const DEFAULT_SETTINGS={musicVol:100,micVol:100,echoVol:100,sfxVol:100,mv:true,scoring:true,latency:150,micSource:'auto',monitorHostMic:false,hostAEC:false};
 
