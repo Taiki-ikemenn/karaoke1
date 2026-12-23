@@ -287,13 +287,14 @@ const store={get(k,d){try{const v=localStorage.getItem('kr_'+k);return v==null?d
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const clean=o=>JSON.parse(JSON.stringify(o));
+const nq=q=>(Array.isArray(q)?q:Object.values(q||{})).filter(x=>x&&typeof x==='object'&&x.id);   // 予約リストの壊れた要素を除く
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function toggleFS(){const d=document,e=d.documentElement,on=d.fullscreenElement||d.webkitFullscreenElement,msg='この端末では全画面にできません。Safariの共有メニューから「ホーム画面に追加」して、そこから開くと全画面で使えます。';
   try{if(on)(d.exitFullscreen||d.webkitExitFullscreen).call(d);
     else{const f=e.requestFullscreen||e.webkitRequestFullscreen;if(!f)throw 0;const r=f.call(e);r&&r.catch&&r.catch(()=>alert(msg))}}
   catch(x){alert(msg)}}
 ['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,()=>document.body.classList.toggle('isfs',!!(document.fullscreenElement||document.webkitFullscreenElement))));
-const VERSION='1.5.0',VERSION_DATE='2026-12-23';
+const VERSION='1.5.1',VERSION_DATE='2026-12-23';
 document.addEventListener('DOMContentLoaded',()=>{const v=document.getElementById('verTag');if(v)v.textContent='Karaoke v'+VERSION});
 const DEFAULT_SETTINGS={musicVol:100,micVol:100,echoVol:100,sfxVol:100,mv:true,scoring:true,latency:150,micSource:'auto',monitorHostMic:false,hostAEC:false};
 
@@ -860,7 +861,7 @@ const Host={
       this.hostStream=s;if(!this.remoteMic){this.engine.setMic(s,'host');this.engine.apply(this.settings)}}catch(e){console.warn('host mic',e)}
   },
   onData(d){
-    this.R=d;
+    d.queue=nq(d.queue);this.R=d;
     const st=dm({...DEFAULT_SETTINGS},d.settings||{});
     const micChanged=st.micSource!==this.settings.micSource,aecChanged=st.hostAEC!==this.settings.hostAEC;
     this.settings=st;
@@ -916,7 +917,7 @@ const Host={
     if(!this.started||this.S||this.busy||this.resTimer)return;
     const q=this.R.queue||[];if(!q.length)return;
     this.busy=true;const e=q[0];
-    await this.room.tx(d=>({queue:(d.queue||[]).filter(x=>x.id!==e.id)}));
+    await this.room.tx(d=>({queue:nq(d.queue).filter(x=>x.id!==e.id)}));
     try{await this.begin(e)}catch(err){console.error(err);this.toast('再生できません: '+err.message);this.S=null;this.showIdle();await sleep(2500)}
     this.busy=false;this.maybeStartNext();
   },
@@ -1140,7 +1141,7 @@ const Remote={tab:'home',smode:'title',fa:null,num:'',R:{},q:'',reg:null,
     $('#rCodeBtn').textContent='接続番号 '+code;$('#rCodeBtn').onclick=async()=>{const c=await askCode(this.code);if(c){store.set('code_remote',c);location.reload()}};
     this.room=backend.room(code);
     $('#rVer').textContent='Karaoke v'+VERSION;
-    this.room.onData(d=>{this.R=d;this.status();this.bar();if(!['ctrl','reg','data'].includes(this.tab)&&!this.typing())this.render()});
+    this.room.onData(d=>{d.queue=nq(d.queue);this.R=d;this.status();this.bar();if(!['ctrl','reg','data'].includes(this.tab)&&!this.typing())this.render()});
     backend.onSongs(l=>{setSongList(l);if(['search','num','reg','hist'].includes(this.tab))if(!this.typing())this.render()});
     setInterval(()=>this.status(),3000);
     document.querySelectorAll('#rTop [data-t]').forEach(b=>b.onclick=()=>{this.tab=b.dataset.t;this.render()});
@@ -1157,13 +1158,14 @@ const Remote={tab:'home',smode:'title',fa:null,num:'',R:{},q:'',reg:null,
   set(k,v){this.room.patch({settings:{[k]:v}})},
   st(){return dm({...DEFAULT_SETTINGS},this.R.settings||{})},
   reserve(no){const s=SONGS[no];if(!s){alert('その番号の曲はありません');return}
-    this.room.tx(d=>({queue:[...(d.queue||[]),{id:uid(),no:s.no,title:s.title,artist:s.artist||'',t:Date.now()}]}));this.num='';store.set('hist',[no,...store.get('hist',[]).filter(x=>x!==no)].slice(0,30));this.flash('予約しました: '+s.title)},
+    this.room.tx(d=>({queue:[...nq(d.queue),{id:uid(),no:s.no,title:s.title,artist:s.artist||'',t:Date.now()}]}));this.num='';store.set('hist',[no,...store.get('hist',[]).filter(x=>x!==no)].slice(0,30));this.flash('予約しました: '+s.title)},
   flash(t){const e=document.createElement('div');e.textContent=t;e.style.cssText='position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#1fbf7a;color:#022;padding:10px 18px;border-radius:20px;z-index:99;font-weight:700';
     document.body.appendChild(e);setTimeout(()=>e.remove(),1600);this.render()},
   render(){
     const b=$('#rBody'),sub=['search','num','hist','reg','data'].includes(this.tab),top=sub?'home':this.tab;
     document.querySelectorAll('#rTop [data-t]').forEach(x=>x.classList.toggle('on',x.dataset.t===top));
-    const sc=b.scrollTop;b.innerHTML=(sub?'<button class="btn sm gray" data-go="home" style="margin-bottom:10px">‹ 曲を選ぶに戻る</button>':'')+this['t_'+this.tab]();b.scrollTop=sc;this.bind(b);this.bar()},
+    let html;try{html=this['t_'+this.tab]()}catch(err){console.error(err);html='<div class="card">表示エラー: '+esc(err.message)+'</div>'}
+    const sc=b.scrollTop;b.innerHTML=(sub?'<button class="btn sm gray" data-go="home" style="margin-bottom:10px">‹ 曲を選ぶに戻る</button>':'')+html;b.scrollTop=sc;this.bind(b);this.bar()},
   bar(){const n=this.R.now||{};$('#rNowT').textContent=n.no?({loading:'読み込み中',playing:'演奏中',paused:'一時停止中',result:'採点結果'}[n.status]||'')+'　'+n.title:'曲を予約してください';
     $('#bPP').textContent=n.status==='paused'?'再開':'一時停止'},
   t_home(){return `<div class="tiles"><button class="tl blue" data-go="search" data-m="title"><b>曲名</b><small>SONG</small></button><button class="tl red" data-go="search" data-m="artist"><b>歌手名</b><small>ARTIST</small></button>
@@ -1206,7 +1208,7 @@ const Remote={tab:'home',smode:'title',fa:null,num:'',R:{},q:'',reg:null,
       ${n.status==='result'&&n.score?`<div style="font-size:30px;font-weight:900;color:#ffd23f;margin-top:6px">${n.score.total.toFixed(2)}点 <small style="font-size:16px">RANK ${n.score.rank}</small></div>
       <div class="mini">音程${n.score.pitch} / リズム${n.score.rhythm} / 安定性${n.score.stability} / 表現力${n.score.expr}</div>`:''}</div>`},
   queueCard(){const q=this.R.queue||[];
-    return `<div class="card"><h3>予約リスト（${q.length}曲）</h3>${q.length?q.map((x,i)=>`<div class="item"><span>${i+1}</span><div class="m"><b>${esc(x.title)}</b><small>${esc(x.artist)}　No.${esc(x.no)}</small></div>
+    return `<div class="card"><h3 style="display:flex;align-items:center;justify-content:space-between">予約リスト（${q.length}曲）<button class="btn sm pink" data-act="qclr">全て消す（リセット）</button></h3>${q.length?q.map((x,i)=>`<div class="item"><span>${i+1}</span><div class="m"><b>${esc(x.title)}</b><small>${esc(x.artist)}　No.${esc(x.no)}</small></div>
       ${i>0?`<button class="btn sm gray" data-act="top" data-id="${x.id}">先頭へ</button>`:''}<button class="btn sm pink" data-act="del" data-id="${x.id}">取消</button></div>`).join(''):'<div class="mini">なし</div>'}</div>`},
   t_num(){const s=SONGS[this.num];
     return `<div class="card"><div class="disp">${esc(this.num)||'------'}</div><div class="dsub">${this.num?(s?esc(s.title)+' / '+esc(s.artist||''):'該当なし'):'曲番号を入力'}</div>
@@ -1288,8 +1290,9 @@ const Remote={tab:'home',smode:'title',fa:null,num:'',R:{},q:'',reg:null,
       else if(a==='c'){this.num='';this.render()}
       else if(a==='go'){this.reserve(this.num)}
       else if(a==='res'){this.reserve(t.dataset.no)}
-      else if(a==='del'){this.room.tx(d=>({queue:(d.queue||[]).filter(x=>x.id!==t.dataset.id)}))}
-      else if(a==='top'){this.room.tx(d=>{const q=d.queue||[],x=q.find(y=>y.id===t.dataset.id);return{queue:[x,...q.filter(y=>y!==x&&y.id!==t.dataset.id)]}})}
+      else if(a==='del'){this.room.tx(d=>({queue:nq(d.queue).filter(x=>x.id!==t.dataset.id)}))}
+      else if(a==='qclr'){if(confirm('予約を全て消しますか？（演奏中の曲は止まりません）'))this.room.patch({queue:[]})}
+      else if(a==='top'){this.room.tx(d=>{const q=nq(d.queue),x=q.find(y=>y.id===t.dataset.id);if(!x)return null;return{queue:[x,...q.filter(y=>y!==x)]}})}
       else if(a==='pp'){this.cmd((this.R.now||{}).status==='paused'?'resume':'pause')}
       else if(a==='skip'){this.cmd('skip')}
       else if(a==='mic'){
