@@ -121,9 +121,9 @@ body.host #verTag{display:block}
 .tl.m b{font-size:clamp(15px,4vw,24px);letter-spacing:.05em}
 .tl.blue{background:#3c5fc9}.tl.red{background:#cc2429}.tl.teal{background:#3aaea4}.tl.orange{background:#ee7b2f}
 .tl.yellow{background:#f2b630}.tl.green{background:#3f9b46}.tl.pink{background:#c9449f}.tl.purple{background:#8a2ca0}.tl.sky{background:#3a97d8}
-#rBar{display:flex;gap:6px;align-items:center;background:linear-gradient(#5b86c6,#3a64a8);border-top:3px solid #8fb2e6;padding:8px 8px calc(env(safe-area-inset-bottom) + 8px)}
-#rNowT{flex:1;min-width:0;color:#fff;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#rBar button{background:#1c2a4a;border:2px solid #0e1830;border-radius:4px;color:#fff;font-weight:900;padding:12px 16px}
+#rBar{overflow-x:auto;white-space:nowrap;-webkit-overflow-scrolling:touch;display:flex;gap:6px;align-items:center;background:linear-gradient(#5b86c6,#3a64a8);border-top:3px solid #8fb2e6;padding:8px 8px calc(env(safe-area-inset-bottom) + 8px)}
+#rNowT{flex:0 0 auto;max-width:34vw;min-width:24vw;color:#fff;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#rBar button{flex:0 0 auto;background:#1c2a4a;border:2px solid #0e1830;border-radius:4px;color:#fff;font-weight:900;padding:12px 16px}
 #rBar button.pp{background:#fff;color:#d3202a;border-color:#e44}
 
 
@@ -285,7 +285,10 @@ body.watch #hLyr{top:60vh}
     <button class="green" data-t="queue">予約確認</button><button class="blue" data-t="ctrl">音量/操作</button><button class="stop" id="rStop">演奏停止</button></div>
   <div id="rInfo"><span id="rVer"></span><button class="chip" onclick="toggleFS()">全画面</button><button class="chip" id="rCodeBtn">接続番号 ----</button><span class="chip ng" id="rStat">本体を探し中</span></div>
   <div id="rBody"></div>
-  <div id="rBar"><div id="rNowT"></div><button id="bIntro">前奏スキップ</button><button id="bTap" style="background:#d3202a;border-color:#ff7a80">歌い出し!</button><button class="pp" id="bPP">一時停止</button><button id="bSkip">次の曲</button></div>
+  <div id="rBar"><div id="rNowT"></div>
+    <button id="bSlow">遅</button><button id="bFast">速</button><button id="bFlat">♭</button><button id="bSharp">♯</button><button id="bOrig">原曲キー</button>
+    <button id="bRestart">歌い直し</button><button id="bRew">巻戻し</button><button class="pp" id="bPP">一時停止</button><button id="bFwd">早送り</button>
+    <button id="bIntro">前奏/間奏スキップ</button><button id="bTap" style="background:#d3202a;border-color:#ff7a80">歌い出し!</button><button id="bSkip">次の曲</button></div>
 </div>
 
 <!-- ====== マイク端末 ====== -->
@@ -300,6 +303,803 @@ body.watch #hLyr{top:60vh}
 
 <div id="modalRoot"></div>
 
+<script id="soundtouch">
+/*
+ * SoundTouch JS v0.3.0 audio processing library
+ * Copyright (c) Olli Parviainen
+ * Copyright (c) Ryan Berdeen
+ * Copyright (c) Jakub Fiala
+ * Copyright (c) Steve 'Cutter' Blades
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library; if not, write to the Free Software
+ * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
+ */
+
+class FifoSampleBuffer {
+  constructor() {
+    this._vector = new Float32Array();
+    this._position = 0;
+    this._frameCount = 0;
+  }
+  get vector() {
+    return this._vector;
+  }
+  get position() {
+    return this._position;
+  }
+  get startIndex() {
+    return this._position * 2;
+  }
+  get frameCount() {
+    return this._frameCount;
+  }
+  get endIndex() {
+    return (this._position + this._frameCount) * 2;
+  }
+  clear() {
+    this._vector.fill(0);
+    this._position = 0;
+    this._frameCount = 0;
+  }
+  put(numFrames) {
+    this._frameCount += numFrames;
+  }
+  putSamples(samples, position, numFrames = 0) {
+    position = position || 0;
+    const sourceOffset = position * 2;
+    if (!(numFrames >= 0)) {
+      numFrames = (samples.length - sourceOffset) / 2;
+    }
+    const numSamples = numFrames * 2;
+    this.ensureCapacity(numFrames + this._frameCount);
+    const destOffset = this.endIndex;
+    this.vector.set(samples.subarray(sourceOffset, sourceOffset + numSamples), destOffset);
+    this._frameCount += numFrames;
+  }
+  putBuffer(buffer, position, numFrames = 0) {
+    position = position || 0;
+    if (!(numFrames >= 0)) {
+      numFrames = buffer.frameCount - position;
+    }
+    this.putSamples(buffer.vector, buffer.position + position, numFrames);
+  }
+  receive(numFrames) {
+    if (!(numFrames >= 0) || numFrames > this._frameCount) {
+      numFrames = this.frameCount;
+    }
+    this._frameCount -= numFrames;
+    this._position += numFrames;
+  }
+  receiveSamples(output, numFrames = 0) {
+    const numSamples = numFrames * 2;
+    const sourceOffset = this.startIndex;
+    output.set(this._vector.subarray(sourceOffset, sourceOffset + numSamples));
+    this.receive(numFrames);
+  }
+  extract(output, position = 0, numFrames = 0) {
+    const sourceOffset = this.startIndex + position * 2;
+    const numSamples = numFrames * 2;
+    output.set(this._vector.subarray(sourceOffset, sourceOffset + numSamples));
+  }
+  ensureCapacity(numFrames = 0) {
+    const minLength = parseInt(numFrames * 2);
+    if (this._vector.length < minLength) {
+      const newVector = new Float32Array(minLength);
+      newVector.set(this._vector.subarray(this.startIndex, this.endIndex));
+      this._vector = newVector;
+      this._position = 0;
+    } else {
+      this.rewind();
+    }
+  }
+  ensureAdditionalCapacity(numFrames = 0) {
+    this.ensureCapacity(this._frameCount + numFrames);
+  }
+  rewind() {
+    if (this._position > 0) {
+      this._vector.set(this._vector.subarray(this.startIndex, this.endIndex));
+      this._position = 0;
+    }
+  }
+}
+
+class AbstractFifoSamplePipe {
+  constructor(createBuffers) {
+    if (createBuffers) {
+      this._inputBuffer = new FifoSampleBuffer();
+      this._outputBuffer = new FifoSampleBuffer();
+    } else {
+      this._inputBuffer = this._outputBuffer = null;
+    }
+  }
+  get inputBuffer() {
+    return this._inputBuffer;
+  }
+  set inputBuffer(inputBuffer) {
+    this._inputBuffer = inputBuffer;
+  }
+  get outputBuffer() {
+    return this._outputBuffer;
+  }
+  set outputBuffer(outputBuffer) {
+    this._outputBuffer = outputBuffer;
+  }
+  clear() {
+    this._inputBuffer.clear();
+    this._outputBuffer.clear();
+  }
+}
+
+class RateTransposer extends AbstractFifoSamplePipe {
+  constructor(createBuffers) {
+    super(createBuffers);
+    this.reset();
+    this._rate = 1;
+  }
+  set rate(rate) {
+    this._rate = rate;
+  }
+  reset() {
+    this.slopeCount = 0;
+    this.prevSampleL = 0;
+    this.prevSampleR = 0;
+  }
+  clear() {
+    super.clear();
+    this.reset();
+  }
+  clone() {
+    const result = new RateTransposer();
+    result.rate = this._rate;
+    return result;
+  }
+  process() {
+    const numFrames = this._inputBuffer.frameCount;
+    this._outputBuffer.ensureAdditionalCapacity(numFrames / this._rate + 1);
+    const numFramesOutput = this.transpose(numFrames);
+    this._inputBuffer.receive();
+    this._outputBuffer.put(numFramesOutput);
+  }
+  transpose(numFrames = 0) {
+    if (numFrames === 0) {
+      return 0;
+    }
+    const src = this._inputBuffer.vector;
+    const srcOffset = this._inputBuffer.startIndex;
+    const dest = this._outputBuffer.vector;
+    const destOffset = this._outputBuffer.endIndex;
+    let used = 0;
+    let i = 0;
+    while (this.slopeCount < 1.0) {
+      dest[destOffset + 2 * i] = (1.0 - this.slopeCount) * this.prevSampleL + this.slopeCount * src[srcOffset];
+      dest[destOffset + 2 * i + 1] = (1.0 - this.slopeCount) * this.prevSampleR + this.slopeCount * src[srcOffset + 1];
+      i = i + 1;
+      this.slopeCount += this._rate;
+    }
+    this.slopeCount -= 1.0;
+    if (numFrames !== 1) {
+      out: while (true) {
+        while (this.slopeCount > 1.0) {
+          this.slopeCount -= 1.0;
+          used = used + 1;
+          if (used >= numFrames - 1) {
+            break out;
+          }
+        }
+        const srcIndex = srcOffset + 2 * used;
+        dest[destOffset + 2 * i] = (1.0 - this.slopeCount) * src[srcIndex] + this.slopeCount * src[srcIndex + 2];
+        dest[destOffset + 2 * i + 1] = (1.0 - this.slopeCount) * src[srcIndex + 1] + this.slopeCount * src[srcIndex + 3];
+        i = i + 1;
+        this.slopeCount += this._rate;
+      }
+    }
+    this.prevSampleL = src[srcOffset + 2 * numFrames - 2];
+    this.prevSampleR = src[srcOffset + 2 * numFrames - 1];
+    return i;
+  }
+}
+
+class FilterSupport {
+  constructor(pipe) {
+    this._pipe = pipe;
+  }
+  get pipe() {
+    return this._pipe;
+  }
+  get inputBuffer() {
+    return this._pipe.inputBuffer;
+  }
+  get outputBuffer() {
+    return this._pipe.outputBuffer;
+  }
+  fillInputBuffer(
+  ) {
+    throw new Error('fillInputBuffer() not overridden');
+  }
+  fillOutputBuffer(numFrames = 0) {
+    while (this.outputBuffer.frameCount < numFrames) {
+      const numInputFrames = 8192 * 2 - this.inputBuffer.frameCount;
+      this.fillInputBuffer(numInputFrames);
+      if (this.inputBuffer.frameCount < 8192 * 2) {
+        break;
+      }
+      this._pipe.process();
+    }
+  }
+  clear() {
+    this._pipe.clear();
+  }
+}
+
+const noop = function () {
+  return;
+};
+
+class SimpleFilter extends FilterSupport {
+  constructor(sourceSound, pipe, callback = noop) {
+    super(pipe);
+    this.callback = callback;
+    this.sourceSound = sourceSound;
+    this.historyBufferSize = 22050;
+    this._sourcePosition = 0;
+    this.outputBufferPosition = 0;
+    this._position = 0;
+  }
+  get position() {
+    return this._position;
+  }
+  set position(position) {
+    if (position > this._position) {
+      throw new RangeError('New position may not be greater than current position');
+    }
+    const newOutputBufferPosition = this.outputBufferPosition - (this._position - position);
+    if (newOutputBufferPosition < 0) {
+      throw new RangeError('New position falls outside of history buffer');
+    }
+    this.outputBufferPosition = newOutputBufferPosition;
+    this._position = position;
+  }
+  get sourcePosition() {
+    return this._sourcePosition;
+  }
+  set sourcePosition(sourcePosition) {
+    this.clear();
+    this._sourcePosition = sourcePosition;
+  }
+  onEnd() {
+    this.callback();
+  }
+  fillInputBuffer(numFrames = 0) {
+    const samples = new Float32Array(numFrames * 2);
+    const numFramesExtracted = this.sourceSound.extract(samples, numFrames, this._sourcePosition);
+    this._sourcePosition += numFramesExtracted;
+    this.inputBuffer.putSamples(samples, 0, numFramesExtracted);
+  }
+  extract(target, numFrames = 0) {
+    this.fillOutputBuffer(this.outputBufferPosition + numFrames);
+    const numFramesExtracted = Math.min(numFrames, this.outputBuffer.frameCount - this.outputBufferPosition);
+    this.outputBuffer.extract(target, this.outputBufferPosition, numFramesExtracted);
+    const currentFrames = this.outputBufferPosition + numFramesExtracted;
+    this.outputBufferPosition = Math.min(this.historyBufferSize, currentFrames);
+    this.outputBuffer.receive(Math.max(currentFrames - this.historyBufferSize, 0));
+    this._position += numFramesExtracted;
+    return numFramesExtracted;
+  }
+  handleSampleData(event) {
+    this.extract(event.data, 4096);
+  }
+  clear() {
+    super.clear();
+    this.outputBufferPosition = 0;
+  }
+}
+
+const USE_AUTO_SEQUENCE_LEN = 0;
+const DEFAULT_SEQUENCE_MS = USE_AUTO_SEQUENCE_LEN;
+const USE_AUTO_SEEKWINDOW_LEN = 0;
+const DEFAULT_SEEKWINDOW_MS = USE_AUTO_SEEKWINDOW_LEN;
+const DEFAULT_OVERLAP_MS = 8;
+const _SCAN_OFFSETS = [[124, 186, 248, 310, 372, 434, 496, 558, 620, 682, 744, 806, 868, 930, 992, 1054, 1116, 1178, 1240, 1302, 1364, 1426, 1488, 0], [-100, -75, -50, -25, 25, 50, 75, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [-20, -15, -10, -5, 5, 10, 15, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [-4, -3, -2, -1, 1, 2, 3, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]];
+const AUTOSEQ_TEMPO_LOW = 0.25;
+const AUTOSEQ_TEMPO_TOP = 4.0;
+const AUTOSEQ_AT_MIN = 125.0;
+const AUTOSEQ_AT_MAX = 50.0;
+const AUTOSEQ_K = (AUTOSEQ_AT_MAX - AUTOSEQ_AT_MIN) / (AUTOSEQ_TEMPO_TOP - AUTOSEQ_TEMPO_LOW);
+const AUTOSEQ_C = AUTOSEQ_AT_MIN - AUTOSEQ_K * AUTOSEQ_TEMPO_LOW;
+const AUTOSEEK_AT_MIN = 25.0;
+const AUTOSEEK_AT_MAX = 15.0;
+const AUTOSEEK_K = (AUTOSEEK_AT_MAX - AUTOSEEK_AT_MIN) / (AUTOSEQ_TEMPO_TOP - AUTOSEQ_TEMPO_LOW);
+const AUTOSEEK_C = AUTOSEEK_AT_MIN - AUTOSEEK_K * AUTOSEQ_TEMPO_LOW;
+class Stretch extends AbstractFifoSamplePipe {
+  constructor(createBuffers) {
+    super(createBuffers);
+    this._quickSeek = true;
+    this.midBufferDirty = false;
+    this.midBuffer = null;
+    this.overlapLength = 0;
+    this.autoSeqSetting = true;
+    this.autoSeekSetting = true;
+    this._tempo = 1;
+    this.setParameters(44100, DEFAULT_SEQUENCE_MS, DEFAULT_SEEKWINDOW_MS, DEFAULT_OVERLAP_MS);
+  }
+  clear() {
+    super.clear();
+    this.clearMidBuffer();
+  }
+  clearMidBuffer() {
+    this.midBufferDirty = false;
+    this.midBuffer = null;
+    if (this.refMidBuffer) {
+      this.refMidBuffer.fill(0);
+    }
+    this.skipFract = 0;
+  }
+  setParameters(sampleRate, sequenceMs, seekWindowMs, overlapMs) {
+    if (sampleRate > 0) {
+      this.sampleRate = sampleRate;
+    }
+    if (overlapMs > 0) {
+      this.overlapMs = overlapMs;
+    }
+    if (sequenceMs > 0) {
+      this.sequenceMs = sequenceMs;
+      this.autoSeqSetting = false;
+    } else {
+      this.autoSeqSetting = true;
+    }
+    if (seekWindowMs > 0) {
+      this.seekWindowMs = seekWindowMs;
+      this.autoSeekSetting = false;
+    } else {
+      this.autoSeekSetting = true;
+    }
+    this.calculateSequenceParameters();
+    this.calculateOverlapLength(this.overlapMs);
+    this.tempo = this._tempo;
+  }
+  set tempo(newTempo) {
+    let intskip;
+    this._tempo = newTempo;
+    this.calculateSequenceParameters();
+    this.nominalSkip = this._tempo * (this.seekWindowLength - this.overlapLength);
+    this.skipFract = 0;
+    intskip = Math.floor(this.nominalSkip + 0.5);
+    this.sampleReq = Math.max(intskip + this.overlapLength, this.seekWindowLength) + this.seekLength;
+  }
+  get tempo() {
+    return this._tempo;
+  }
+  get inputChunkSize() {
+    return this.sampleReq;
+  }
+  get outputChunkSize() {
+    return this.overlapLength + Math.max(0, this.seekWindowLength - 2 * this.overlapLength);
+  }
+  calculateOverlapLength(overlapInMsec = 0) {
+    let newOvl;
+    newOvl = this.sampleRate * overlapInMsec / 1000;
+    newOvl = newOvl < 16 ? 16 : newOvl;
+    newOvl -= newOvl % 8;
+    this.overlapLength = newOvl;
+    this.refMidBuffer = new Float32Array(this.overlapLength * 2);
+    this.midBuffer = new Float32Array(this.overlapLength * 2);
+  }
+  checkLimits(x, mi, ma) {
+    return x < mi ? mi : x > ma ? ma : x;
+  }
+  calculateSequenceParameters() {
+    let seq;
+    let seek;
+    if (this.autoSeqSetting) {
+      seq = AUTOSEQ_C + AUTOSEQ_K * this._tempo;
+      seq = this.checkLimits(seq, AUTOSEQ_AT_MAX, AUTOSEQ_AT_MIN);
+      this.sequenceMs = Math.floor(seq + 0.5);
+    }
+    if (this.autoSeekSetting) {
+      seek = AUTOSEEK_C + AUTOSEEK_K * this._tempo;
+      seek = this.checkLimits(seek, AUTOSEEK_AT_MAX, AUTOSEEK_AT_MIN);
+      this.seekWindowMs = Math.floor(seek + 0.5);
+    }
+    this.seekWindowLength = Math.floor(this.sampleRate * this.sequenceMs / 1000);
+    this.seekLength = Math.floor(this.sampleRate * this.seekWindowMs / 1000);
+  }
+  set quickSeek(enable) {
+    this._quickSeek = enable;
+  }
+  clone() {
+    const result = new Stretch();
+    result.tempo = this._tempo;
+    result.setParameters(this.sampleRate, this.sequenceMs, this.seekWindowMs, this.overlapMs);
+    return result;
+  }
+  seekBestOverlapPosition() {
+    return this._quickSeek ? this.seekBestOverlapPositionStereoQuick() : this.seekBestOverlapPositionStereo();
+  }
+  seekBestOverlapPositionStereo() {
+    let bestOffset;
+    let bestCorrelation;
+    let correlation;
+    let i = 0;
+    this.preCalculateCorrelationReferenceStereo();
+    bestOffset = 0;
+    bestCorrelation = Number.MIN_VALUE;
+    for (; i < this.seekLength; i = i + 1) {
+      correlation = this.calculateCrossCorrelationStereo(2 * i, this.refMidBuffer);
+      if (correlation > bestCorrelation) {
+        bestCorrelation = correlation;
+        bestOffset = i;
+      }
+    }
+    return bestOffset;
+  }
+  seekBestOverlapPositionStereoQuick() {
+    let bestOffset;
+    let bestCorrelation;
+    let correlation;
+    let scanCount = 0;
+    let correlationOffset;
+    let tempOffset;
+    this.preCalculateCorrelationReferenceStereo();
+    bestCorrelation = Number.MIN_VALUE;
+    bestOffset = 0;
+    correlationOffset = 0;
+    tempOffset = 0;
+    for (; scanCount < 4; scanCount = scanCount + 1) {
+      let j = 0;
+      while (_SCAN_OFFSETS[scanCount][j]) {
+        tempOffset = correlationOffset + _SCAN_OFFSETS[scanCount][j];
+        if (tempOffset >= this.seekLength) {
+          break;
+        }
+        correlation = this.calculateCrossCorrelationStereo(2 * tempOffset, this.refMidBuffer);
+        if (correlation > bestCorrelation) {
+          bestCorrelation = correlation;
+          bestOffset = tempOffset;
+        }
+        j = j + 1;
+      }
+      correlationOffset = bestOffset;
+    }
+    return bestOffset;
+  }
+  preCalculateCorrelationReferenceStereo() {
+    let i = 0;
+    let context;
+    let temp;
+    for (; i < this.overlapLength; i = i + 1) {
+      temp = i * (this.overlapLength - i);
+      context = i * 2;
+      this.refMidBuffer[context] = this.midBuffer[context] * temp;
+      this.refMidBuffer[context + 1] = this.midBuffer[context + 1] * temp;
+    }
+  }
+  calculateCrossCorrelationStereo(mixingPosition, compare) {
+    const mixing = this._inputBuffer.vector;
+    mixingPosition += this._inputBuffer.startIndex;
+    let correlation = 0;
+    let i = 2;
+    const calcLength = 2 * this.overlapLength;
+    let mixingOffset;
+    for (; i < calcLength; i = i + 2) {
+      mixingOffset = i + mixingPosition;
+      correlation += mixing[mixingOffset] * compare[i] + mixing[mixingOffset + 1] * compare[i + 1];
+    }
+    return correlation;
+  }
+  overlap(overlapPosition) {
+    this.overlapStereo(2 * overlapPosition);
+  }
+  overlapStereo(inputPosition) {
+    const input = this._inputBuffer.vector;
+    inputPosition += this._inputBuffer.startIndex;
+    const output = this._outputBuffer.vector;
+    const outputPosition = this._outputBuffer.endIndex;
+    let i = 0;
+    let context;
+    let tempFrame;
+    const frameScale = 1 / this.overlapLength;
+    let fi;
+    let inputOffset;
+    let outputOffset;
+    for (; i < this.overlapLength; i = i + 1) {
+      tempFrame = (this.overlapLength - i) * frameScale;
+      fi = i * frameScale;
+      context = 2 * i;
+      inputOffset = context + inputPosition;
+      outputOffset = context + outputPosition;
+      output[outputOffset + 0] = input[inputOffset + 0] * fi + this.midBuffer[context + 0] * tempFrame;
+      output[outputOffset + 1] = input[inputOffset + 1] * fi + this.midBuffer[context + 1] * tempFrame;
+    }
+  }
+  process() {
+    let offset;
+    let temp;
+    let overlapSkip;
+    if (this.midBuffer === null) {
+      if (this._inputBuffer.frameCount < this.overlapLength) {
+        return;
+      }
+      this.midBuffer = new Float32Array(this.overlapLength * 2);
+      this._inputBuffer.receiveSamples(this.midBuffer, this.overlapLength);
+    }
+    while (this._inputBuffer.frameCount >= this.sampleReq) {
+      offset = this.seekBestOverlapPosition();
+      this._outputBuffer.ensureAdditionalCapacity(this.overlapLength);
+      this.overlap(Math.floor(offset));
+      this._outputBuffer.put(this.overlapLength);
+      temp = this.seekWindowLength - 2 * this.overlapLength;
+      if (temp > 0) {
+        this._outputBuffer.putBuffer(this._inputBuffer, offset + this.overlapLength, temp);
+      }
+      const start = this._inputBuffer.startIndex + 2 * (offset + this.seekWindowLength - this.overlapLength);
+      this.midBuffer.set(this._inputBuffer.vector.subarray(start, start + 2 * this.overlapLength));
+      this.skipFract += this.nominalSkip;
+      overlapSkip = Math.floor(this.skipFract);
+      this.skipFract -= overlapSkip;
+      this._inputBuffer.receive(overlapSkip);
+    }
+  }
+}
+
+const testFloatEqual = function (a, b) {
+  return (a > b ? a - b : b - a) > 1e-10;
+};
+
+class SoundTouch {
+  constructor() {
+    this.transposer = new RateTransposer(false);
+    this.stretch = new Stretch(false);
+    this._inputBuffer = new FifoSampleBuffer();
+    this._intermediateBuffer = new FifoSampleBuffer();
+    this._outputBuffer = new FifoSampleBuffer();
+    this._rate = 0;
+    this._tempo = 0;
+    this.virtualPitch = 1.0;
+    this.virtualRate = 1.0;
+    this.virtualTempo = 1.0;
+    this.calculateEffectiveRateAndTempo();
+  }
+  clear() {
+    this.transposer.clear();
+    this.stretch.clear();
+  }
+  clone() {
+    const result = new SoundTouch();
+    result.rate = this.rate;
+    result.tempo = this.tempo;
+    return result;
+  }
+  get rate() {
+    return this._rate;
+  }
+  set rate(rate) {
+    this.virtualRate = rate;
+    this.calculateEffectiveRateAndTempo();
+  }
+  set rateChange(rateChange) {
+    this._rate = 1.0 + 0.01 * rateChange;
+  }
+  get tempo() {
+    return this._tempo;
+  }
+  set tempo(tempo) {
+    this.virtualTempo = tempo;
+    this.calculateEffectiveRateAndTempo();
+  }
+  set tempoChange(tempoChange) {
+    this.tempo = 1.0 + 0.01 * tempoChange;
+  }
+  set pitch(pitch) {
+    this.virtualPitch = pitch;
+    this.calculateEffectiveRateAndTempo();
+  }
+  set pitchOctaves(pitchOctaves) {
+    this.pitch = Math.exp(0.69314718056 * pitchOctaves);
+    this.calculateEffectiveRateAndTempo();
+  }
+  set pitchSemitones(pitchSemitones) {
+    this.pitchOctaves = pitchSemitones / 12.0;
+  }
+  get inputBuffer() {
+    return this._inputBuffer;
+  }
+  get outputBuffer() {
+    return this._outputBuffer;
+  }
+  calculateEffectiveRateAndTempo() {
+    const previousTempo = this._tempo;
+    const previousRate = this._rate;
+    this._tempo = this.virtualTempo / this.virtualPitch;
+    this._rate = this.virtualRate * this.virtualPitch;
+    if (testFloatEqual(this._tempo, previousTempo)) {
+      this.stretch.tempo = this._tempo;
+    }
+    if (testFloatEqual(this._rate, previousRate)) {
+      this.transposer.rate = this._rate;
+    }
+    if (this._rate > 1.0) {
+      if (this._outputBuffer != this.transposer.outputBuffer) {
+        this.stretch.inputBuffer = this._inputBuffer;
+        this.stretch.outputBuffer = this._intermediateBuffer;
+        this.transposer.inputBuffer = this._intermediateBuffer;
+        this.transposer.outputBuffer = this._outputBuffer;
+      }
+    } else {
+      if (this._outputBuffer != this.stretch.outputBuffer) {
+        this.transposer.inputBuffer = this._inputBuffer;
+        this.transposer.outputBuffer = this._intermediateBuffer;
+        this.stretch.inputBuffer = this._intermediateBuffer;
+        this.stretch.outputBuffer = this._outputBuffer;
+      }
+    }
+  }
+  process() {
+    if (this._rate > 1.0) {
+      this.stretch.process();
+      this.transposer.process();
+    } else {
+      this.transposer.process();
+      this.stretch.process();
+    }
+  }
+}
+
+class WebAudioBufferSource {
+  constructor(buffer) {
+    this.buffer = buffer;
+    this._position = 0;
+  }
+  get dualChannel() {
+    return this.buffer.numberOfChannels > 1;
+  }
+  get position() {
+    return this._position;
+  }
+  set position(value) {
+    this._position = value;
+  }
+  extract(target, numFrames = 0, position = 0) {
+    this.position = position;
+    let left = this.buffer.getChannelData(0);
+    let right = this.dualChannel ? this.buffer.getChannelData(1) : this.buffer.getChannelData(0);
+    let i = 0;
+    for (; i < numFrames; i++) {
+      target[i * 2] = left[i + position];
+      target[i * 2 + 1] = right[i + position];
+    }
+    return Math.min(numFrames, left.length - position);
+  }
+}
+
+const getWebAudioNode = function (context, filter, sourcePositionCallback = noop, bufferSize = 4096) {
+  const node = context.createScriptProcessor(bufferSize, 2, 2);
+  const samples = new Float32Array(bufferSize * 2);
+  node.onaudioprocess = event => {
+    let left = event.outputBuffer.getChannelData(0);
+    let right = event.outputBuffer.getChannelData(1);
+    let framesExtracted = filter.extract(samples, bufferSize);
+    sourcePositionCallback(filter.sourcePosition);
+    if (framesExtracted === 0) {
+      filter.onEnd();
+    }
+    let i = 0;
+    for (; i < framesExtracted; i++) {
+      left[i] = samples[i * 2];
+      right[i] = samples[i * 2 + 1];
+    }
+  };
+  return node;
+};
+
+const pad = function (n, width, z) {
+  z = z || '0';
+  n = n + '';
+  return n.length >= width ? n : new Array(width - n.length + 1).join(z) + n;
+};
+const minsSecs = function (secs) {
+  const mins = Math.floor(secs / 60);
+  const seconds = secs - mins * 60;
+  return `${mins}:${pad(parseInt(seconds), 2)}`;
+};
+
+const onUpdate = function (sourcePosition) {
+  const currentTimePlayed = this.timePlayed;
+  const sampleRate = this.sampleRate;
+  this.sourcePosition = sourcePosition;
+  this.timePlayed = sourcePosition / sampleRate;
+  if (currentTimePlayed !== this.timePlayed) {
+    const timePlayed = new CustomEvent('play', {
+      detail: {
+        timePlayed: this.timePlayed,
+        formattedTimePlayed: this.formattedTimePlayed,
+        percentagePlayed: this.percentagePlayed
+      }
+    });
+    this._node.dispatchEvent(timePlayed);
+  }
+};
+class PitchShifter {
+  constructor(context, buffer, bufferSize, onEnd = noop) {
+    this._soundtouch = new SoundTouch();
+    const source = new WebAudioBufferSource(buffer);
+    this.timePlayed = 0;
+    this.sourcePosition = 0;
+    this._filter = new SimpleFilter(source, this._soundtouch, onEnd);
+    this._node = getWebAudioNode(context, this._filter, sourcePostion => onUpdate.call(this, sourcePostion), bufferSize);
+    this.tempo = 1;
+    this.rate = 1;
+    this.duration = buffer.duration;
+    this.sampleRate = context.sampleRate;
+    this.listeners = [];
+  }
+  get formattedDuration() {
+    return minsSecs(this.duration);
+  }
+  get formattedTimePlayed() {
+    return minsSecs(this.timePlayed);
+  }
+  get percentagePlayed() {
+    return 100 * this._filter.sourcePosition / (this.duration * this.sampleRate);
+  }
+  set percentagePlayed(perc) {
+    this._filter.sourcePosition = parseInt(perc * this.duration * this.sampleRate);
+    this.sourcePosition = this._filter.sourcePosition;
+    this.timePlayed = this.sourcePosition / this.sampleRate;
+  }
+  get node() {
+    return this._node;
+  }
+  set pitch(pitch) {
+    this._soundtouch.pitch = pitch;
+  }
+  set pitchSemitones(semitone) {
+    this._soundtouch.pitchSemitones = semitone;
+  }
+  set rate(rate) {
+    this._soundtouch.rate = rate;
+  }
+  set tempo(tempo) {
+    this._soundtouch.tempo = tempo;
+  }
+  connect(toNode) {
+    this._node.connect(toNode);
+  }
+  disconnect() {
+    this._node.disconnect();
+  }
+  on(eventName, cb) {
+    this.listeners.push({
+      name: eventName,
+      cb: cb
+    });
+    this._node.addEventListener(eventName, event => cb(event.detail));
+  }
+  off(eventName = null) {
+    let listeners = this.listeners;
+    if (eventName) {
+      listeners = listeners.filter(e => e.name === eventName);
+    }
+    listeners.forEach(e => {
+      this._node.removeEventListener(e.name, event => e.cb(event.detail));
+    });
+  }
+}
+
+window.SoundTouchLib={PitchShifter,SoundTouch};
+
+
+</script>
 <script>
 'use strict';
 /* =====================================================================
@@ -328,7 +1128,7 @@ function toggleFS(){const d=document,e=d.documentElement,on=d.fullscreenElement|
     else{const f=e.requestFullscreen||e.webkitRequestFullscreen;if(!f)throw 0;const r=f.call(e);r&&r.catch&&r.catch(()=>alert(msg))}}
   catch(x){alert(msg)}}
 ['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,()=>document.body.classList.toggle('isfs',!!(document.fullscreenElement||document.webkitFullscreenElement))));
-const VERSION='1.9.0',VERSION_DATE='2026-12-23';
+const VERSION='2.0.0',VERSION_DATE='2026-12-23';
 document.addEventListener('DOMContentLoaded',()=>{const v=document.getElementById('verTag');if(v)v.textContent='Karaoke v'+VERSION});
 const DEFAULT_SETTINGS={musicVol:100,micVol:100,echoVol:100,sfxVol:100,mv:true,scoring:true,latency:150,micSource:'auto',monitorHostMic:false,hostAEC:false};
 
@@ -748,7 +1548,7 @@ class Player{
     this.stop();this.song=song;const a=song.audio||{type:'synth'};this.kind=a.type;this.ended=false;this.direct=false;
     this.vol=st.musicVol;const wrap=$('#mvWrap');
     wrap.innerHTML='<div id="ytHost"></div>';wrap.className='off';
-    this.mvEl=null;this.clock=false;this.buf=null;
+    this.mvEl=null;this.clock=false;this.buf=null;this.key=0;this.tempo=1;
     if(a.type==='synth'){this.clock=true;this.clockDur=song.dur}
     this.onstatus&&this.onstatus('ファイルを取得中…（初回は時間がかかります）');
     const mvUrl=await resolveFile(song.mvUrl),mvA=song.mvAudio==='mv'&&(mvUrl||song.mvId);
@@ -805,8 +1605,31 @@ class Player{
       setTimeout(()=>rej(new Error('YouTube の読み込みがタイムアウトしました')),20000);
     });
   }
+  canKey(){return !!(this.clock&&this.buf)}
+  setKT(key,tempo){
+    this.key=key;this.tempo=tempo;
+    if(this.mvEl)try{this.mvEl.playbackRate=tempo}catch(e){}
+    if(this.mvp)try{this.mvp.setPlaybackRate(tempo)}catch(e){}
+    if(this.yt)try{this.yt.setPlaybackRate(tempo)}catch(e){}
+    if(this.el)try{this.el.playbackRate=tempo}catch(e){}
+    if(!this.canKey()||this.t0==null)return;
+    const c=this.e.ctx,cur=this.time();
+    if(key===0&&tempo===1){
+      if(this.st){this.killST();this.startSrc(cur)}
+    }else{
+      if(!this.st){(this.synthNodes||[]).forEach(n=>{try{n.stop()}catch(e){}});this.synthNodes=[];this.startST(cur)}
+      this.st.pitchSemitones=key;this.st.tempo=tempo}
+  }
+  startSrc(pos){const c=this.e.ctx,n=c.createBufferSource();n.buffer=this.buf;n.connect(this.e.musicGain);n.start(c.currentTime,Math.min(pos,this.buf.duration-0.1));this.synthNodes=[n];this.t0=c.currentTime-pos}
+  startST(pos){
+    const c=this.e.ctx,ST=window.SoundTouchLib,sh=this.st=new ST.PitchShifter(c,this.buf,4096,()=>this.fin());
+    const nd=sh.node,orig=nd.onaudioprocess;nd.onaudioprocess=ev=>{this.cbT=c.currentTime;orig(ev)};
+    sh._filter.sourcePosition=Math.floor(pos*c.sampleRate);sh.sourcePosition=sh._filter.sourcePosition;this.cbT=c.currentTime;
+    sh.pitchSemitones=this.key||0;sh.tempo=this.tempo||1;sh.connect(this.e.musicGain)}
+  killST(){if(this.st){try{this.st.node.onaudioprocess=null;this.st.disconnect()}catch(e){}this.st=null}}
   seek(t){
-    if(this.clock&&this.buf&&this.t0!=null){const c=this.e.ctx;
+    if(this.st){const c=this.e.ctx;this.st._filter.sourcePosition=Math.floor(t*c.sampleRate);this.st.sourcePosition=this.st._filter.sourcePosition;this.cbT=c.currentTime}
+    else if(this.clock&&this.buf&&this.t0!=null){const c=this.e.ctx;
       (this.synthNodes||[]).forEach(n=>{try{n.stop()}catch(e){}});
       const n=c.createBufferSource();n.buffer=this.buf;n.connect(this.e.musicGain);n.start(c.currentTime,Math.min(t,this.buf.duration-0.1));this.synthNodes=[n];
       this.t0=c.currentTime-(c.outputLatency||0)*0-t}   // time()=currentTime-latency-t0
@@ -832,7 +1655,7 @@ class Player{
   pause(){this.playing=false;if(this.el)this.el.pause();if(this.yt)this.yt.pauseVideo();if(this.mvp)this.mvp.pauseVideo();if(this.mvEl)this.mvEl.pause();if(this.clock)this.e.ctx.suspend()}
   resume(){this.playing=true;if(this.el)this.el.play();if(this.yt)this.yt.playVideo();if(this.mvp)this.mvp.playVideo();if(this.mvEl)this.mvEl.play().catch(()=>{});if(this.clock)this.e.ctx.resume()}
   stop(){
-    this.playing=false;this.ended=true;this.t0=null;this.clock=false;this.buf=null;
+    this.playing=false;this.ended=true;this.t0=null;this.clock=false;this.buf=null;this.killST();this.key=0;this.tempo=1;
     try{if(this.el){this.el.pause();this.el.src=''}}catch(e){}
     try{if(this.yt)this.yt.destroy()}catch(e){}try{if(this.mvp)this.mvp.destroy()}catch(e){}try{if(this.mvEl){this.mvEl.pause();this.mvEl.removeAttribute('src');this.mvEl.remove()}}catch(e){}
     try{if(this.el&&this.el.tagName==='VIDEO')this.el.remove()}catch(e){}
@@ -842,7 +1665,8 @@ class Player{
     if(this.e.ctx&&this.e.ctx.state==='suspended')this.e.ctx.resume();
   }
   time(){
-    if(this.clock&&this.t0!=null){const t=Math.max(0,this.e.ctx.currentTime-(this.e.ctx.outputLatency||0)-this.t0);
+    if(this.clock&&this.t0!=null){
+      const c=this.e.ctx,t=this.st?Math.max(0,this.st.sourcePosition/c.sampleRate+(c.currentTime-this.cbT-4096/c.sampleRate)*(this.tempo||1)):Math.max(0,c.currentTime-(c.outputLatency||0)-this.t0);
       if(this.mvEl&&this.playing&&Math.abs(this.mvEl.currentTime-t)>0.5)try{this.mvEl.currentTime=t}catch(e){}
       if(t>this.clockDur+0.3&&!this.ended)this.fin();return t}
     if(this.el){const t=this.el.currentTime;
@@ -959,10 +1783,25 @@ const Host={
       let off=null;if(first!=null&&tap>first-10&&tap<first+30)off=Math.round((tap-first)*10)/10;
       if(off!=null){S.liveOff=off;this.backend.saveSong(clean({...(SONGS[S.song.no]||S.song),lrcOffset:off})).catch(()=>{})}
       this.room.patch({ack:{id:c.id,off}})}
-    else if(c.type==='skipintro'&&this.S&&!this.S.loading){
-      const S=this.S,off=this.curOff(S),first=[S.lines.length?S.lines[0].t+off:1e9,S.notes.length?S.notes[0].t:1e9].reduce((a,b)=>Math.min(a,b)),
-        to=first-5,now=this.player.time();
-      if(first<1e8&&to>now+1){this.player.seek(to);S.trail=[]}}
+    else if(c.type==='skipintro'&&this.S&&!this.S.loading){   // 前奏・間奏スキップ（歌い出しの5秒前へ）
+      const S=this.S,off=this.curOff(S),now=this.player.time(),L=S.lines;let to=null;
+      const starts=L.map((l,i)=>({s:l.t+off,prev:i?L[i-1].fillEnd+off:0}));
+      if(!starts.length&&S.notes.length)starts.push({s:S.notes[0].t,prev:0});
+      for(const x of starts){const tg=x.s-5;if(x.s-x.prev>10&&now>=x.prev-1&&now<tg-1){to=tg;break}}
+      if(to!=null){this.player.seek(to);S.trail=[]}}
+    else if(c.type==='keyset'&&this.S&&!this.S.loading){
+      const v=clamp(Math.round(+c.val||0),-12,12);
+      if(v!==0&&!this.player.canKey()){this.room.patch({ack:{id:c.id,msg:'この曲はキー変更できません（YouTube音源など）'}});return}
+      this.S.key=v;this.S.notes.forEach(n=>n.m=n.base+v);this.S.range=this.pitchRange();this.player.setKT(v,this.S.tempo);this.publish()}
+    else if(c.type==='orig'&&this.S&&!this.S.loading){
+      this.S.key=0;this.S.tempo=1;this.S.notes.forEach(n=>n.m=n.base);this.S.range=this.pitchRange();this.player.setKT(0,1);this.publish()}
+    else if(c.type==='temposet'&&this.S&&!this.S.loading){
+      const v=clamp(Math.round((+c.val||1)*100)/100,0.6,1.4);this.S.tempo=v;this.player.setKT(this.S.key,v);this.publish()}
+    else if(c.type==='seek'&&this.S&&!this.S.loading){
+      const to=clamp(this.player.time()+(+c.val||0),0,Math.max(0,(this.player.dur()||0)-1));this.player.seek(to);this.S.trail=[]}
+    else if(c.type==='restart'&&this.S&&!this.S.loading){
+      const S=this.S;this.player.seek(0);this.frames=[];S.trail=[];S.live=0;S.notes.forEach(n=>{n.hits=[];n.chk=false});
+      S.tk={s:0,v:0,vOn:false,vLast:0};$('#tkS').textContent=$('#tkV').textContent='0';S.sc={sum:0,n:0};S.parts=[]}
     else if(c.type==='pause'&&this.S){this.player.pause();this.S.paused=true;this.publish()}
     else if(c.type==='resume'&&this.S){this.player.resume();this.S.paused=false;this.publish()}
   },
@@ -981,7 +1820,7 @@ const Host={
     if(watch&&(song.mvUrl||song.mvId))song={...song,mvAudio:'mv'};
     const st=watch?{...this.settings,mv:true}:this.settings;
     document.body.classList.toggle('watch',watch);
-    this.S={song,entry:e,watch,lines:parseLrc(song.lrc),notes:watch?[]:(song.pitch||[]).map(n=>({...n,hits:[]})),paused:false,trail:[],live:0,loading:true};
+    this.S={song,entry:e,watch,lines:parseLrc(song.lrc),notes:watch?[]:(song.pitch||[]).map(n=>({...n,base:n.m,hits:[]})),key:0,tempo:1,paused:false,trail:[],live:0,loading:true};
     $('#loadTitle').textContent=song.title;$('#loadMsg').textContent='読み込み中…';$('#hLoad').classList.remove('hidden');this.publish({status:'loading'});
     this.player.onstatus=m=>{$('#loadMsg').textContent=m};
     this.frames=[];
@@ -1008,7 +1847,7 @@ const Host={
   publish(extra){
     const S=this.S;
     this.room.patch({now:{status:extra&&extra.status||(S?(S.paused?'paused':'playing'):'idle'),no:S?S.song.no:'',title:S?S.song.title:'',artist:S?S.song.artist||'':'',
-      pos:S?+this.player.time().toFixed(1):0,dur:S?+(this.player.dur()||0).toFixed(1):0,score:extra&&extra.score||null,t:Date.now()}});
+      pos:S?+this.player.time().toFixed(1):0,dur:S?+(this.player.dur()||0).toFixed(1):0,score:extra&&extra.score||null,key:S?S.key:0,tempo:S?S.tempo:1,t:Date.now()}});
   },
   showIdle(){document.body.classList.remove('watch');$('#hIdle').classList.remove('hidden');$('#hLoad').classList.add('hidden');$('#hRes').classList.add('hidden');$('#mvWrap').className='off';
     $('#hNo').textContent='No.------';$('#hTitle').textContent='---';$('#hArtist').textContent='';
@@ -1249,7 +2088,8 @@ const Remote={tab:'home',smode:'title',fa:null,num:'',R:{},q:'',reg:null,
     $('#rVer').textContent='Karaoke v'+VERSION;
     this.room.onData(d=>{d.queue=nq(d.queue);
       let first=false;if(this.ackInit===undefined){this.ackInit=true;first=true;this.lastAck=d.ack&&d.ack.id}
-      if(!first&&d.ack&&d.ack.id!==this.lastAck){this.lastAck=d.ack.id;{const n=(d.now||{}).no;
+      if(!first&&d.ack&&d.ack.id!==this.lastAck&&d.ack.msg){this.lastAck=d.ack.id;this.flash(d.ack.msg)}
+      else if(!first&&d.ack&&d.ack.id!==this.lastAck){this.lastAck=d.ack.id;{const n=(d.now||{}).no;
         if(d.ack.off==null)this.flash('測定できません（最初の歌詞の前後で押してください）');
         else{if(SONGS[n])SONGS[n].lrcOffset=d.ack.off;const v=$('#offV');if(v)v.textContent=(d.ack.off>0?'+':'')+d.ack.off.toFixed(1)+'秒';this.flash('歌詞のズレを '+(d.ack.off>0?'+':'')+d.ack.off.toFixed(1)+'秒 に調整しました')}}}
       this.R=d;this.status();this.bar();if(!['ctrl','reg','data'].includes(this.tab)&&!this.typing())this.render()});
@@ -1260,6 +2100,11 @@ const Remote={tab:'home',smode:'title',fa:null,num:'',R:{},q:'',reg:null,
     $('#bPP').onclick=()=>this.cmd((this.R.now||{}).status==='paused'?'resume':'pause');
     $('#bSkip').onclick=()=>this.cmd('skip');
     $('#bIntro').onclick=()=>this.cmd('skipintro');
+    const nw=()=>this.R.now||{},kk=d=>this.cmd('keyset',clamp((nw().key||0)+d,-12,12)),tt=d=>this.cmd('temposet',clamp(Math.round(((nw().tempo||1)+d)*100)/100,0.6,1.4));
+    $('#bFlat').onclick=()=>kk(-1);$('#bSharp').onclick=()=>kk(1);$('#bOrig').onclick=()=>this.cmd('orig');
+    $('#bSlow').onclick=()=>tt(-0.05);$('#bFast').onclick=()=>tt(0.05);
+    $('#bRestart').onclick=()=>{if(confirm('この曲を最初から歌い直しますか？'))this.cmd('restart')};
+    $('#bRew').onclick=()=>this.cmd('seek',-10);$('#bFwd').onclick=()=>this.cmd('seek',10);
     $('#bTap').onclick=()=>{if(!(this.R.now||{}).no){alert('演奏中に押してください');return}this.cmd('lyrtap')};
     this.render();
   },
@@ -1278,7 +2123,7 @@ const Remote={tab:'home',smode:'title',fa:null,num:'',R:{},q:'',reg:null,
     document.querySelectorAll('#rTop [data-t]').forEach(x=>x.classList.toggle('on',x.dataset.t===top));
     let html;try{html=this['t_'+this.tab]()}catch(err){console.error(err);html='<div class="card">表示エラー: '+esc(err.message)+'</div>'}
     const sc=b.scrollTop;b.innerHTML=(sub?'<button class="btn sm gray" data-go="home" style="margin-bottom:10px">‹ 曲を選ぶに戻る</button>':'')+html;b.scrollTop=sc;this.bind(b);this.bar()},
-  bar(){const n=this.R.now||{};$('#rNowT').textContent=n.no?({loading:'読み込み中',playing:'演奏中',paused:'一時停止中',result:'採点結果'}[n.status]||'')+'　'+n.title:'曲を予約してください';
+  bar(){const n=this.R.now||{};$('#rNowT').textContent=n.no?({loading:'読み込み中',playing:'演奏中',paused:'一時停止中',result:'採点結果'}[n.status]||'')+'　'+n.title+((n.key||(n.tempo&&n.tempo!==1))?'　キー'+((n.key||0)>0?'+':'')+(n.key||0)+' / テンポ'+Math.round((n.tempo||1)*100)+'%':''):'曲を予約してください';
     $('#bPP').textContent=n.status==='paused'?'再開':'一時停止'},
   t_home(){return `<div class="tiles"><button class="tl blue" data-go="search" data-m="title"><b>曲名</b><small>SONG</small></button><button class="tl red" data-go="search" data-m="artist"><b>歌手名</b><small>ARTIST</small></button>
       <button class="tl teal m" data-go="search" data-m="kw"><b>キーワードで探す</b><small>KEYWORD</small></button><button class="tl orange m" data-go="search" data-m="lyr"><b>歌詞から探す</b><small>LYRICS</small></button></div>
