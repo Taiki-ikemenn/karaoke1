@@ -3552,7 +3552,7 @@ function toggleFS(){const d=document,e=d.documentElement,on=d.fullscreenElement|
     else{const f=e.requestFullscreen||e.webkitRequestFullscreen;if(!f)throw 0;const r=f.call(e);r&&r.catch&&r.catch(()=>alert(msg))}}
   catch(x){alert(msg)}}
 ['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,()=>document.body.classList.toggle('isfs',!!(document.fullscreenElement||document.webkitFullscreenElement))));
-const VERSION='3.7.0',VERSION_DATE='2026-12-24';
+const VERSION='3.7.1',VERSION_DATE='2026-12-24';
 document.addEventListener('DOMContentLoaded',()=>{const v=document.getElementById('verTag');if(v)v.textContent='Karaoke v'+VERSION});
 const DEFAULT_SETTINGS={musicVol:100,micVol:100,echoVol:100,sfxVol:100,mv:true,scoring:true,latency:150,micSource:'auto',monitorHostMic:false,hostAEC:false,duet:false,vc:'none',idleBgm:'none',idleVol:50,timeEnd:0,idleBgmUrl:'',idleBgmName:''};
 const NM=m=>['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'][((Math.round(m)%12)+12)%12]+(Math.floor(Math.round(m)/12)-1);
@@ -4409,9 +4409,9 @@ const Host={
   async finish(natural){
     const S=this.S;if(!S)return;this.S=null;clearInterval(this.pubT);
     this.player.onended=null;const frames=this.frames;this.player.stop();
-    const voiced=fr=>fr.filter(f=>f.m!=null).length>40,p2=S.p2,v1=voiced(frames),v2=!!p2&&voiced(p2.frames);
+    const voiced=fr=>fr.filter(f=>f.m!=null).length>12,p2=S.p2,v1=voiced(frames),v2=!!p2&&voiced(p2.frames);
     const sc=!S.watch&&this.settings.scoring&&natural&&(v1||v2);
-    if(!sc){this.showIdle();this.maybeStartNext();return}
+    if(!sc){this.showIdle();if(natural&&!S.watch&&this.settings.scoring)this.toast('歌声が検出できなかったので採点しませんでした（マイクの接続・音量を確認してね）');this.maybeStartNext();return}
     const off=this.curOff(S),ln=S.lines.map(l=>({...l,t:l.t+off,end:l.end+off}));
     const sb=S.sabi,lo=sb?sb.s-0.3:-1e9,hi=sb?sb.e+0.6:1e9,inR=x=>x>=lo&&x<=hi;
     const fN=a=>sb?a.filter(n=>inR(n.t)&&inR(n.t+n.d)):a,fF=a=>sb?a.filter(f=>inR(f.t)):a,fL=sb?ln.filter(l=>inR(l.t)&&inR(l.end)):ln;
