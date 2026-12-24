@@ -306,43 +306,47 @@ body.watch #hLyr{top:60vh}
 #radar{width:22vh;height:22vh}
 #hRes.duet{zoom:.74}
 
-/* 待機画面 v3.6 */
-#hIdle{display:grid;grid-template-columns:1fr 26vw;grid-template-rows:12vh 1fr 1fr 9vh;gap:1.6vh 1.4vw;padding:1.6vh 2vw;box-sizing:border-box;align-content:stretch;justify-content:stretch;align-items:stretch;text-align:left;
-  background:radial-gradient(ellipse at 20% 0%,#16336e 0%,#0a1230 55%,#04071a 100%)}
+/* 待機画面 v3.7 (デンモク調) */
+#hIdle{display:grid;grid-template-columns:1fr 27vw;grid-template-rows:15vh 1fr 1fr 9vh;gap:1.6vh 1.2vw;padding:2vh 2vw 0;box-sizing:border-box;align-content:stretch;justify-content:stretch;align-items:stretch;text-align:left;background:#1d1d1d}
 #hIdle::before{display:none}
-.iTitle{grid-column:1/3;font-size:8.5vh;font-weight:900;line-height:12vh;background:linear-gradient(#fff3c4,#e8b93a);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 1.5vh rgba(232,185,58,.5));white-space:nowrap}
-.pn{background:rgba(20,34,66,.72);border:.25vh solid rgba(130,170,255,.35);border-radius:2vh;padding:1.2vh 1.4vw;display:flex;flex-direction:column;min-height:0;overflow:hidden}
-.pn h2{margin:0 0 1vh;font-size:3.4vh;text-align:center;font-weight:700;color:#fff;border-bottom:.2vh solid rgba(130,200,255,.4);padding-bottom:.8vh}
-.iRank{grid-column:1;grid-row:2;border-color:#43d6ff;box-shadow:0 0 2.4vh rgba(67,214,255,.35),inset 0 0 2vh rgba(176,100,255,.2)}
-.rkBody{flex:1;display:flex;gap:2vw;min-height:0}#rkL,#rkR{flex:1;display:flex;flex-direction:column;justify-content:space-around}
-.rkb{display:flex;min-width:0;align-items:center;gap:1vw;font-size:2.6vh;position:relative}
-.rkb .md{flex:none;width:5.6vh;height:5.6vh;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:3.2vh;color:#fff;border:.4vh solid rgba(255,255,255,.7)}
-.rkb .bar{flex:1;border-radius:.8vh;padding:.5vh 1vw;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.rkb .bar b{color:#fff;margin-left:.6vw}
-.rkb.r1 .md{background:#d6a500}.rkb.r1 .bar{background:linear-gradient(90deg,#8a6a10,#e8c14a);color:#2a1d00}
-.rkb.r2 .md{background:#8e98a8}.rkb.r2 .bar{background:linear-gradient(90deg,#5a6272,#c8d0de);color:#1a2030}
-.rkb.r3 .md{background:#a8683a}.rkb.r3 .bar{background:linear-gradient(90deg,#6b3f1e,#d09064);color:#2a1100}
-.rkq{display:flex;align-items:center;gap:1vw;font-size:2.6vh;border-bottom:.15vh solid rgba(255,255,255,.2);padding-bottom:.6vh;color:#e6f1ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rkq i{font-style:normal;font-size:3.6vh;font-weight:900;color:#ffb27a;flex:none;width:3vh}
-.iQr{grid-column:2;grid-row:2;align-items:center;text-align:center}
-.iQr h2{font-size:2.8vh}.iQr p{margin:1vh 0 0;font-size:2.5vh;line-height:1.35;font-weight:700}.iQr small{font-size:2.2vh;color:#ffd978;margin-top:.6vh}.iQr small b{font-size:3vh;letter-spacing:.2em}
-#idleQrBox{background:#fff;border-radius:1.4vh;padding:1.2vh;line-height:0}#idleQrBox svg,#idleQrBox img{height:17vh;width:17vh}
-.iVol{grid-column:1;grid-row:3}
-#volBars{flex:1;display:flex;justify-content:space-around;align-items:stretch;min-height:0}
-.vb{display:flex;flex-direction:column;align-items:center;gap:.6vh;font-size:2.1vh;color:#cfe4ff}
-.vb .tr{flex:1;display:flex;gap:1vw;align-items:stretch;min-height:0}
-.vb .fd{width:1.6vh;border-radius:1vh;background:#0a1430;position:relative;border:.2vh solid #4a6aa8}
-.vb .fd u{position:absolute;left:50%;width:5vh;height:2.2vh;margin-left:-2.5vh;border-radius:.8vh;background:linear-gradient(#fff,#aab4c8);box-shadow:0 0 1vh #27d3ff;text-decoration:none}
-.vb .fd s{position:absolute;left:0;right:0;bottom:0;border-radius:1vh;background:linear-gradient(#27d3ff,#4a6aff)}
-.vb .lv{width:1.6vh;background:repeating-linear-gradient(#0a1430 0 .5vh,transparent .5vh .8vh);position:relative;overflow:hidden;border-radius:.4vh;background-color:#0a1430}
-.vb .lv s{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(#27d3ff,#2a7aff);opacity:.9}
-.iSt{grid-column:2;grid-row:3;position:relative}
-.st{font-size:3vh;display:flex;align-items:center;gap:1vw;margin:.3vh 0}.st i{width:2.2vh;height:2.2vh;border-radius:50%;background:#3a4256;flex:none}.st i.on{background:#2ee56a;box-shadow:0 0 1.2vh #2ee56a}
-.iSt hr{width:100%;border:0;border-top:.3vh solid #3ad0ff;margin:.4vh 0}
-#hClock{position:static;font-size:4.6vh;font-weight:900;color:#fff;text-shadow:none;line-height:1.1}#hDate{font-size:2.4vh;color:#ffd978}
-#hGear{position:absolute;right:1.4vw;bottom:1vh;margin-top:auto;align-self:flex-end;font-size:1.8vh;padding:.6vh 1vw}
-.iTel{grid-column:1/3;grid-row:4;border-top:.3vh solid rgba(130,200,255,.5);border-bottom:.3vh solid rgba(130,200,255,.5);background:rgba(10,22,50,.8);overflow:hidden;display:flex;align-items:center;position:relative}
-#idleTel{white-space:nowrap;font-size:4.6vh;font-weight:700;color:#fff;padding-left:100%;animation:telmv 30s linear infinite}
+.iTitle{grid-column:1;grid-row:1;display:flex;align-items:center;gap:1.4vw;background:#2b2b2b;border:.5vh solid #d3202a;border-radius:.6vh;padding:0 2vw;font-size:7.6vh;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;line-height:1}
+.iTitle b{color:#ffd23f;font-size:7.6vh;margin-right:.2em}
+.pn{background:#2b2b2b;border:.4vh solid #444;border-radius:.6vh;display:flex;flex-direction:column;min-height:0;overflow:hidden;position:relative}
+.pn h2{margin:0;font-size:3vh;text-align:center;font-weight:900;color:#fff;padding:.8vh 0;background:#363636;border-bottom:.4vh solid #d3202a}
+.iRank{grid-column:1;grid-row:2;border-color:#d3202a}
+.iRank h2{background:#d3202a;border-bottom:0}
+#rkL{flex:1;display:flex;flex-direction:column;justify-content:space-around;padding:1vh 1.6vw;min-height:0}
+.rr{display:flex;align-items:center;gap:1.4vw;border-bottom:.2vh solid #444;padding-bottom:.8vh;min-height:0}.rr:last-child{border-bottom:0}
+.rr .md{flex:none;width:6.4vh;height:6.4vh;border-radius:.6vh;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:4.2vh;color:#fff;border:.3vh solid rgba(255,255,255,.6)}
+.rr .tk{flex:none;width:30vw;height:4.2vh;background:#161616;border:.3vh solid #555;border-radius:.5vh;overflow:hidden}.rr .tk i{display:block;height:100%}
+.rr .tx{flex:1;min-width:0;font-size:3vh;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.25}.rr .tx small{display:block;font-size:2.1vh;color:#aaa;font-weight:400}
+.rr .tx b{color:#ffd23f;margin-right:.8vw}.rr .cr{flex:none;font-size:4.6vh;color:#e8b93a;width:5vh;text-align:center}
+.rr.r1 .md{background:#c9971a}.rr.r1 .tk i{background:#e0b030}
+.rr.r2 .md{background:#8d949e}.rr.r2 .tk i{background:#c4cad3}
+.rr.r3 .md{background:#a5693c}.rr.r3 .tk i{background:#c98a5a}
+.iQr{grid-column:2;grid-row:1/3;align-items:center;text-align:center;border-color:#1f3f94}
+.iQr h2{width:100%;background:#1f3f94;border-bottom:0;font-size:2.8vh}
+.iQr p{margin:1.4vh 0 0;font-size:3vh;line-height:1.4;font-weight:900;color:#fff}
+.iQr small{font-size:2.2vh;color:#aaa;margin-top:1vh}.iQr small b{font-size:3.2vh;letter-spacing:.2em;color:#ffd23f}
+#idleQrBox{background:#fff;border:.5vh solid #fff;margin-top:2.4vh;line-height:0}#idleQrBox svg,#idleQrBox img{height:30vh;width:30vh}
+.iVol{grid-column:1;grid-row:3}.iVol h2{background:#4a4a4a;border-bottom:.4vh solid #888}
+#volBars{flex:1;display:flex;justify-content:space-around;align-items:stretch;min-height:0;padding:1.4vh 1vw .8vh}
+.vb{display:flex;flex-direction:column;align-items:center;gap:.6vh;font-size:2.2vh;color:#ddd;font-weight:700;min-height:0}
+.vb .tr{flex:1;padding:1.6vh 0;display:flex;gap:.8vw;align-items:stretch;min-height:0}
+.vb .sc{display:flex;flex-direction:column;justify-content:space-between;font-size:1.5vh;color:#999;text-align:right}
+.vb .fd{width:1.1vh;border-radius:1vh;background:#111;position:relative;border:.2vh solid #666}
+.vb .fd u{position:absolute;left:50%;width:5.2vh;height:3.2vh;margin-left:-2.6vh;border-radius:.4vh;background:repeating-linear-gradient(#d9d9d9 0 .35vh,#9a9a9a .35vh .7vh);border:.2vh solid #eee;box-shadow:0 .3vh .6vh #000;text-decoration:none}
+.vb .lv{width:2.4vh;background:#111;border:.2vh solid #666;position:relative;overflow:hidden;border-radius:.4vh}
+.vb .lv s{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(to top,#2ecc50 0 60%,#f0c020 60% 82%,#d33 82%);background-size:100% 100%}
+.vb .lv::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(#111 0 .35vh,transparent .35vh .8vh)}
+.iSt{grid-column:2;grid-row:3}.iSt h2{background:#4a4a4a;border-bottom:.4vh solid #888}
+.stB{flex:1;padding:.8vh 1.2vw;display:flex;flex-direction:column;min-height:0}
+.st{font-size:3.2vh;font-weight:900;display:flex;align-items:center;gap:1vw;margin:.4vh 0;color:#fff}.st i{width:2.4vh;height:2.4vh;border-radius:50%;background:#555;flex:none;border:.2vh solid #888}.st i.on{background:#2ee56a;border-color:#9ff0b6;box-shadow:0 0 1vh #2ee56a}
+.stB hr{width:100%;border:0;border-top:.3vh solid #555;margin:.6vh 0}
+#hClock{position:static;font-size:4.4vh;font-weight:900;color:#fff;text-shadow:none;line-height:1.1}#hDate{font-size:2.3vh;color:#ccc}
+#hGear{position:absolute;right:.8vw;bottom:.8vh;font-size:1.7vh;padding:.5vh .8vw;background:#363636;border:.2vh solid #666;border-radius:.4vh;color:#ddd}
+.iTel{grid-column:1/3;grid-row:4;margin:0 -2vw;border-top:.5vh solid #d3202a;background:#111;overflow:hidden;display:flex;align-items:center;position:relative}
+#idleTel{white-space:nowrap;font-size:4.6vh;font-weight:900;color:#fff;padding-left:100%;animation:telmv 30s linear infinite}
 @keyframes telmv{to{transform:translateX(-100%)}}
 </style>
 </head>
@@ -373,11 +377,11 @@ body.watch #hLyr{top:60vh}
     <div id="hInd"><span id="iMic">MIC</span><span id="iEcho">ECHO</span><span id="iMv">MV</span><span id="iSc">採点</span><span id="tmLeft"></span></div>
   </div>
   <div id="hIdle">
-    <div class="iTitle">カラオケ本店にようこそ!</div>
-    <div class="iRank pn"><h2>ランキング</h2><div class="rkBody"><div id="rkL"></div><div id="rkR"></div></div></div>
+    <div class="iTitle"><b>♛</b>カラオケ本店にようこそ!</div>
+    <div class="iRank pn"><h2>ランキング</h2><div id="rkL"></div></div>
     <div class="iQr pn"><h2>リモコン接続はこちら</h2><div id="idleQrBox"></div><p>接続番号を入れなくても<br>勝手に入るQRコード</p><small>接続番号 <b id="idleCode">----</b></small></div>
     <div class="iVol pn"><h2>音量などのステータス</h2><div id="volBars"></div></div>
-    <div class="iSt pn"><h2>接続系のステータス</h2><div class="st"><i id="stMic"></i>マイク</div><div class="st"><i id="stRem"></i>デンモク</div><hr><div id="hClock"></div><div id="hDate"></div><button id="hGear">接続番号を変更</button></div>
+    <div class="iSt pn"><h2>接続系のステータス</h2><div class="stB"><div class="st"><i id="stMic"></i>マイク</div><div class="st"><i id="stRem"></i>デンモク</div><hr><div id="hClock"></div><div id="hDate"></div></div><button id="hGear">接続番号を変更</button></div>
     <div class="iTel"><div id="idleTel"></div></div>
     <div class="hidden"><span id="idleUrl"></span><span id="idleQ"></span><span id="idleNow"></span><div id="idleDemo"></div></div>
   </div>
@@ -3548,7 +3552,7 @@ function toggleFS(){const d=document,e=d.documentElement,on=d.fullscreenElement|
     else{const f=e.requestFullscreen||e.webkitRequestFullscreen;if(!f)throw 0;const r=f.call(e);r&&r.catch&&r.catch(()=>alert(msg))}}
   catch(x){alert(msg)}}
 ['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,()=>document.body.classList.toggle('isfs',!!(document.fullscreenElement||document.webkitFullscreenElement))));
-const VERSION='3.6.0',VERSION_DATE='2026-12-24';
+const VERSION='3.7.0',VERSION_DATE='2026-12-24';
 document.addEventListener('DOMContentLoaded',()=>{const v=document.getElementById('verTag');if(v)v.textContent='Karaoke v'+VERSION});
 const DEFAULT_SETTINGS={musicVol:100,micVol:100,echoVol:100,sfxVol:100,mv:true,scoring:true,latency:150,micSource:'auto',monitorHostMic:false,hostAEC:false,duet:false,vc:'none',idleBgm:'none',idleVol:50,timeEnd:0,idleBgmUrl:'',idleBgmName:''};
 const NM=m=>['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'][((Math.round(m)%12)+12)%12]+(Math.floor(Math.round(m)/12)-1);
@@ -4379,13 +4383,12 @@ const Host={
     if($('#hIdle').classList.contains('hidden'))return;
     if(this.demoI++%3===0||!this._sc){try{this._sc=await KB.getScores(null,3)}catch(e){this._sc=null}}
     const sc=this._sc||[],mx=Math.max(100,...sc.map(x=>x.score)),q=(this.R&&this.R.queue)||[];
-    $('#rkL').innerHTML=sc.length?sc.map((x,i)=>`<div class="rkb r${i+1}"><span class="md">${i+1}</span><div class="bar" style="flex:none;width:calc((100% - 6.8vh)*${Math.max(.4,x.score/mx).toFixed(3)})">${esc(x.title)}<b>${(+x.score).toFixed(2)}</b></div></div>`).join(''):'<div style="font-size:2.6vh;color:#cfe4ff;text-align:center">まだ記録がありません<br>歌って一番乗り！</div>';
-    $('#rkR').innerHTML='<div style="font-size:2.2vh;color:#ffd978">つぎの予約</div>'+(q.length?q.slice(0,3).map((x,i)=>`<div class="rkq"><i>${i+1}</i>${esc(x.title)}</div>`).join(''):'<div class="rkq" style="color:#9fc3ff">予約はまだありません</div>');
+    $('#rkL').innerHTML=sc.length?sc.map((x,i)=>`<div class="rr r${i+1}"><span class="md">${i+1}</span><div class="tk"><i style="width:${Math.max(8,x.score/mx*100).toFixed(1)}%"></i></div><div class="tx"><b>${(+x.score).toFixed(2)}点</b>${esc(x.title)}<small>${esc(x.artist||'')}</small></div><span class="cr">${i===0?'♛':''}</span></div>`).join(''):'<div style="font-size:3vh;color:#ccc;text-align:center">まだ記録がありません。歌って一番乗り！</div>';
     this.idleStatus()},
   idleStatus(){
     const st=this.settings||{},vols=[['オケ',st.musicVol],['マイク',st.micVol],['エコー',st.echoVol],['効果音',st.sfxVol],['待機BGM',(st.idleBgm&&st.idleBgm!=='none')?st.idleVol:0]];
     const box=$('#volBars');if(!box)return;
-    box.innerHTML=vols.map(v=>{const mx=v[0]==='待機BGM'?100:150,pc=Math.max(0,Math.min(100,(v[1]==null?100:v[1])/mx*100));return `<div class="vb"><div class="tr"><div class="fd"><s style="height:${pc}%"></s><u style="bottom:calc(${pc}% - 1.1vh)"></u></div><div class="lv"><s style="height:${pc}%"></s></div></div>${v[0]}</div>`}).join('');
+    box.innerHTML=vols.map(v=>{const mx=v[0]==='待機BGM'?100:150,pc=Math.max(0,Math.min(100,(v[1]==null?100:v[1])/mx*100));return `<div class="vb"><div class="tr"><div class="sc"><span>-dB</span><span>0</span><span>-dB</span></div><div class="fd"><u style="bottom:calc(${pc}% - 1.6vh)"></u></div><div class="lv"><s style="height:${pc}%"></s></div></div>${v[0]}</div>`}).join('');
     this.stTick()},
   stTick(){const m=$('#stMic'),r=$('#stRem');if(!m)return;m.classList.toggle('on',(this.remoteMics||[]).length>0||!!this.hostStream);
     const rs=this.R&&this.R.remoteSeen;r.classList.toggle('on',!!rs&&Date.now()-rs<20000);
